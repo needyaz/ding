@@ -37,10 +37,27 @@ final class BlindInertUnderTestsTests: XCTestCase {
         }
     }
 
-    func testSharedModelOutsideTestsUsesRealCalendarStore() {
-        let model = AppModel.makeShared(underTests: false)
-        XCTAssertTrue(model.calendar is CalendarStore,
-                      "Expected a normal launch to hold a CalendarStore, got \(type(of: model.calendar))")
+    func testSharedModelOutsideTestsReturnsTheModelMakeRealGave() {
+        let standIn = AppModel.test()
+        var calls = 0
+        let model = AppModel.makeShared(underTests: false, makeReal: {
+            calls += 1
+            return standIn
+        })
+        XCTAssertEqual(calls, 1, "Expected a normal launch to ask makeReal for the model once, but it asked \(calls) times")
+        XCTAssertTrue(model === standIn,
+                      "Expected a normal launch to return exactly the model makeReal gave, but it returned another one")
+    }
+
+    func testSharedModelUnderTestsNeverCallsMakeReal() {
+        var called = false
+        let model = AppModel.makeShared(underTests: true, makeReal: {
+            called = true
+            return AppModel.test()
+        })
+        XCTAssertFalse(called, "Expected makeReal not to be called under tests, but it was")
+        XCTAssertTrue(model.calendar is InertCalendar,
+                      "Expected the under-tests model to hold an InertCalendar, got \(type(of: model.calendar))")
     }
 
     // MARK: source scan
