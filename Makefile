@@ -21,6 +21,10 @@ XCODEBUILD := xcodebuild -project $(PROJECT) -scheme $(APP_NAME) -configuration 
 XCODEBUILD_DEV := xcodebuild -project $(PROJECT) -scheme $(APP_NAME) -configuration Debug -derivedDataPath $(BUILD_DIR) -allowProvisioningUpdates \
   DING_BUNDLE_ID=$(DEV_BUNDLE_ID) DING_TESTS_BUNDLE_ID=$(DEV_BUNDLE_ID).tests 'DING_PRODUCT_NAME=$(DEV_APP_NAME)' $(if $(TEAM),DEVELOPMENT_TEAM=$(TEAM))
 
+# Code coverage for the app tests: off by default (coverage merging can hang xcodebuild); `make coverage` turns it on.
+# Plain assignment, so a COVERAGE variable in the environment cannot change it; only the command line can.
+COVERAGE := NO
+
 .DEFAULT_GOAL := help
 
 # Per-machine identity, gitignored (see make/local.*.mk.example and DISTRIBUTION.md). Defaults to a dev box.
@@ -134,7 +138,7 @@ test-core:
 ## [Tests] App-layer tests hosted in Ding Dev (quits a running Ding Dev first, never the installed Ding)
 test-app: generate stop-dev
 	@rm -rf $(BUILD_DIR)/test.xcresult
-	$(XCODEBUILD_DEV) -quiet test -destination 'platform=macOS' -enableCodeCoverage YES -resultBundlePath $(BUILD_DIR)/test.xcresult
+	$(XCODEBUILD_DEV) -quiet test -destination 'platform=macOS' -enableCodeCoverage $(COVERAGE) -resultBundlePath $(BUILD_DIR)/test.xcresult
 
 .PHONY: build-for-testing
 ## [Build] Compile Ding Dev and the unit-test targets without running anything (unsigned, no provisioning)
@@ -149,7 +153,7 @@ coverage: stop-dev
 	@xcrun llvm-cov report .build/arm64-apple-macosx/debug/DingCorePackageTests.xctest/Contents/MacOS/DingCorePackageTests \
 	  -instr-profile=.build/arm64-apple-macosx/debug/codecov/default.profdata -ignore-filename-regex='Tests|\.build' \
 	  | awk '$$1 ~ /\.swift$$|^TOTAL$$/ {printf "  %-28s %8s\n", $$1, $$10}'
-	@$(MAKE) --no-print-directory test-app >/dev/null 2>&1 || { echo "app tests failed — run: make test-app"; exit 1; }
+	@$(MAKE) --no-print-directory test-app COVERAGE=YES >/dev/null 2>&1 || { echo "app tests failed — run: make test-app"; exit 1; }
 	@echo "── Ding app (xcodebuild test) ──"
 	@xcrun xccov view --report --files-for-target "$(DEV_APP_NAME).app" $(BUILD_DIR)/test.xcresult 2>/dev/null \
 	  | awk '$$2 ~ /\.swift$$/ {n=split($$2, p, "/"); printf "  %-28s %8s %s\n", p[n], $$4, $$5}'
