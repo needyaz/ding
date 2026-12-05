@@ -170,6 +170,17 @@ ifeq ($(BOX_NAME),prod-build)
 -include make/store.mk
 endif
 
+# Delivery for the factory: build exactly the checked-out commit and upload it to TestFlight's internal testers. It never
+# pulls, pushes or resets and touches no listing, review submission or public beta. A clean clone has no make/local.mk, so
+# the release steps of make/store.mk are made available here for the steps it runs.
+.PHONY: deliver-macos
+## [Release] Build the checked-out commit and upload it to TestFlight (signing machine only: RELEASE_KIT set, RELEASE_BUILD = commit count)
+deliver-macos:
+	@test -n "$(RELEASE_KIT)" || { echo "✗ deliver-macos runs on the signing machine only (RELEASE_KIT is empty)"; exit 1; }
+	@n=$$(git rev-list --count HEAD); test "$(RELEASE_BUILD)" = "$$n" || \
+	  { echo "✗ RELEASE_BUILD is $(RELEASE_BUILD) but the commit count is $$n: nothing was built"; exit 1; }
+	@$(MAKE) --no-print-directory BOX_NAME=prod-build _deliver-macos
+
 # ---------------------------------------------------------------------------
 # Utilities
 # ---------------------------------------------------------------------------

@@ -108,17 +108,29 @@ testflight:
 #   REUSE  -> already up (valid or processing): skip the build and upload
 #   BURNED -> the number belongs to a failed/invalid/expired build: stop, a new commit is needed
 #   ABSENT, or any error -> build as usual; the check never blocks a release
+# The verdict is recorded in a stamp file by a line without $(MAKE), so a dry run (-n) prints that line instead of querying
+# App Store Connect; the build line then runs as a sub-make, which under -n shows the archive and upload steps.
+REUSE_STAMP := $(BUILD_DIR)/.build-already-uploaded
+
 .PHONY: _testflight
 _testflight:
-	@n=$$(git rev-list --count HEAD); \
+	@mkdir -p $(BUILD_DIR); rm -f $(REUSE_STAMP); \
+	 n=$$(git rev-list --count HEAD); \
 	 verdict=$$(deno run --allow-net --allow-env --allow-read scripts/asc_build_check.ts $$n 2>/dev/null || true); \
 	 case "$$verdict" in \
-	   REUSE)  echo "✓ build $$n is already on App Store Connect (valid or processing): skipping build and upload";; \
+	   REUSE)  echo "✓ build $$n is already on App Store Connect (valid or processing): skipping build and upload"; touch $(REUSE_STAMP);; \
 	   BURNED) echo "✗ build number $$n is used by a FAILED/INVALID/expired build on App Store Connect."; \
 	           echo "  Re-uploading cannot succeed. Make a new commit (the build number is the commit count) and re-run."; \
 	           exit 1;; \
-	   *)      $(MAKE) --no-print-directory _build-upload;; \
 	 esac
+	@if test -f $(REUSE_STAMP); then rm -f $(REUSE_STAMP); else $(MAKE) --no-print-directory _build-upload; fi
+
+# What `make deliver-macos` runs: the same preflight, build-number check, archive and upload as `make testflight`, without
+# the pull (the factory hands over the exact commit).
+.PHONY: _deliver-macos
+_deliver-macos:
+	@$(MAKE) --no-print-directory _preflight
+	@$(MAKE) --no-print-directory _testflight
 
 # A notarized build for download outside the Mac App Store, attached to a GitHub Release for the tag v<VERSION>.
 # Not part of `release`: it's a second distribution channel. Needs a Developer ID certificate (cloud signing with the
