@@ -10,9 +10,9 @@ final class AppModel {
     static let shared = AppModel.makeShared(underTests: LaunchEnvironment.isUnderTests)
 
     /// Under tests the model is built from stand-ins, so the host never touches the system.
-    @MainActor static func makeShared(underTests: Bool) -> AppModel {
+    @MainActor static func makeShared(underTests: Bool, makeReal: @MainActor () -> AppModel = { AppModel() }) -> AppModel {
         if underTests { return AppModel(calendar: InertCalendar(), notifier: InertNotifier()) }
-        return AppModel()
+        return makeReal()
     }
 
     /// Fetched once for this many days so the next meeting can sit beyond the dropdown range.

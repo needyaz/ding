@@ -46,6 +46,17 @@ final class InertUnderTestsTests: XCTestCase {
         XCTAssertTrue(notifier is InertNotifier)
     }
 
+    func testNormalLaunchReturnsWhatMakeRealGives() {
+        let stand = AppModel.test()
+        XCTAssertTrue(AppModel.makeShared(underTests: false, makeReal: { stand }) === stand)
+    }
+
+    func testUnderTestsNeverCallsMakeReal() {
+        var called = false
+        _ = AppModel.makeShared(underTests: true, makeReal: { called = true; return AppModel.test() })
+        XCTAssertFalse(called)
+    }
+
     func testSystemObjectsAreMadeOnlyInTheirOwnFiles() throws {
         for (name, text) in try sources() where !Self.exempt.contains(name) {
             for word in Self.forbidden {
