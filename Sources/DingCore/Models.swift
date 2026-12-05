@@ -89,6 +89,7 @@ public struct DingEvent: Identifiable, Equatable, Sendable {
     public var calendarColor: CalendarColor
     public var response: ResponseStatus
     public var link: MeetingLink?
+    public var invitees: InviteeList
 
     public var hasLink: Bool { link != nil }
     /// Marked "maybe" or not answered yet.
@@ -104,8 +105,10 @@ public struct DingEvent: Identifiable, Equatable, Sendable {
         calendarTitle: String = "",
         calendarColor: CalendarColor = .gray,
         response: ResponseStatus = .accepted,
-        link: MeetingLink? = nil
+        link: MeetingLink? = nil,
+        invitees: InviteeList = .empty
     ) {
+        self.invitees = invitees
         self.id = id
         self.title = title
         self.start = start

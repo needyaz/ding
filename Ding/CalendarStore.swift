@@ -93,8 +93,40 @@ final class CalendarStore: CalendarSource {
             calendarTitle: calendar.title,
             calendarColor: color(of: calendar),
             response: response(for: currentUser?.participantStatus),
-            link: MeetingLinkDetector.detect(LinkSource(location: event.location, url: event.url, notes: event.notes))
+            link: MeetingLinkDetector.detect(LinkSource(location: event.location, url: event.url, notes: event.notes)),
+            invitees: InviteeReader.read(rawInvitees(of: event))
         )
+    }
+
+    nonisolated static func rawInvitees(of event: EKEvent) -> [RawInvitee] {
+        let organizerURL = event.organizer?.url
+        return (event.attendees ?? []).map { participant in
+            RawInvitee(
+                name: participant.name,
+                address: participant.url.absoluteString,
+                isCurrentUser: participant.isCurrentUser,
+                isOrganizer: participant.participantRole == .chair
+                    || (organizerURL != nil && participant.url == organizerURL),
+                isPerson: isPerson(participant.participantType),
+                response: inviteeResponse(for: participant.participantStatus))
+        }
+    }
+
+    nonisolated static func inviteeResponse(for status: EKParticipantStatus) -> InviteeResponse {
+        switch status {
+        case .accepted, .completed, .inProcess: .accepted
+        case .declined: .declined
+        case .tentative: .tentative
+        case .pending: .pending
+        default: .unknown
+        }
+    }
+
+    nonisolated static func isPerson(_ type: EKParticipantType) -> Bool {
+        switch type {
+        case .person, .unknown: true
+        default: false
+        }
     }
 
     /// "Maybe" and "not answered" are the two unconfirmed states; everything else (accepted, delegated, or no attendee
