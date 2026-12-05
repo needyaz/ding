@@ -7,7 +7,13 @@ import DingCore
 @MainActor
 @Observable
 final class AppModel {
-    static let shared = AppModel()
+    static let shared = AppModel.makeShared(underTests: LaunchEnvironment.isUnderTests)
+
+    /// Under tests the model is built from stand-ins, so the host never touches the system.
+    @MainActor static func makeShared(underTests: Bool) -> AppModel {
+        if underTests { return AppModel(calendar: InertCalendar(), notifier: InertNotifier()) }
+        return AppModel()
+    }
 
     /// Fetched once for this many days so the next meeting can sit beyond the dropdown range.
     private static let fetchDays = 14
