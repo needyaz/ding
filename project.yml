@@ -33,7 +33,12 @@ targets:
     type: application
     platform: macOS
     sources:
-      - Ding
+      - path: Ding
+        excludes:
+          - Resources/Licenses
+      # A folder reference keeps the licence under Contents/Resources/Licenses.
+      - path: Ding/Resources/Licenses
+        type: folder
     dependencies:
       - package: DingCore
       - package: DingCore
@@ -42,6 +47,13 @@ targets:
       - package: MenuBarExtraAccess
       # The MCP helper ships inside the app bundle, so every install has it.
       - target: ding-mcp
+        embed: true
+        codeSign: true
+        copy:
+          destination: wrapper
+          subpath: Contents/Helpers
+      # The recorder helper (a pinned copy of Yogurt) ships inside the app too.
+      - target: yogurt-audio
         embed: true
         codeSign: true
         copy:
@@ -125,4 +137,35 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: $(DING_BUNDLE_ID).mcp
         GENERATE_INFOPLIST_FILE: NO
         CREATE_INFOPLIST_SECTION_IN_BINARY: YES
+        SKIP_INSTALL: YES
+  yogurt-audio:
+    type: tool
+    platform: macOS
+    sources:
+      - Vendor/yogurt/yogurt-audio/main.swift
+    info:
+      path: DingAudioHelper/Info.plist
+      properties:
+        CFBundleName: yogurt-audio
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        LSMinimumSystemVersion: "14.4"
+        DingAppGroup: $(TeamIdentifierPrefix)$(DING_BUNDLE_ID)
+        NSMicrophoneUsageDescription: Ding records your voice in the meetings you choose to record, so it can write the transcript. Nothing leaves your Mac.
+        NSAudioCaptureUsageDescription: Ding records the sound of the calls you choose to record, so it can write down what others say. Nothing leaves your Mac.
+    entitlements:
+      path: DingAudioHelper/DingAudio.entitlements
+      properties:
+        com.apple.security.app-sandbox: true
+        com.apple.security.application-groups:
+          - $(TeamIdentifierPrefix)$(DING_BUNDLE_ID)
+        com.apple.security.device.audio-input: true
+    settings:
+      base:
+        PRODUCT_NAME: yogurt-audio
+        PRODUCT_BUNDLE_IDENTIFIER: $(DING_BUNDLE_ID).audio
+        MACOSX_DEPLOYMENT_TARGET: "14.4"
+        GENERATE_INFOPLIST_FILE: NO
+        CREATE_INFOPLIST_SECTION_IN_BINARY: YES
+        SWIFT_VERSION: "5.0"
         SKIP_INSTALL: YES
