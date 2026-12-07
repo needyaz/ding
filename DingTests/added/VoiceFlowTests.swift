@@ -109,7 +109,7 @@ final class VoiceFlowTests: IsolatedDefaultsTestCase {
                     TranscriptLine(startMs: 7000, endMs: 8000, track: .me, text: "mine")], isFinal: true))
         model.meetings.selectedID = "m"
         XCTAssertEqual(model.meetings.content().transcriptRows,
-                       ["0:00 Speaker 1: one", "0:03 Speaker 2: two", "0:06 Others: three", "0:07 You: mine"])
+                       ["0:00 Speaker 1: one", "0:03 Speaker 2: two", "0:06 Speaker 1: three", "0:07 You: mine"])
         let host = NSHostingView(rootView: MeetingsView(model: model))
         host.frame = NSRect(x: 0, y: 0, width: 640, height: 400)
         host.layoutSubtreeIfNeeded()

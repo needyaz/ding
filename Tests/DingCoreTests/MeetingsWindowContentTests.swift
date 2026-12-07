@@ -37,6 +37,21 @@ final class MeetingsWindowContentTests: DingCoreTestCase {
         XCTAssertNil(content.detailText)
     }
 
+    func testSelectedMeetingShowsNamedSpeakers() {
+        let lines = [TranscriptLine(startMs: 0, endMs: 1000, track: .me, text: "Hello"),
+                     TranscriptLine(startMs: 2000, endMs: 3000, track: .them, text: "This is Sam", speakerNumber: 1),
+                     TranscriptLine(startMs: 4000, endMs: 5000, track: .them, text: "Thanks", speakerNumber: 2)]
+        let record = MeetingRecord(id: "a", eventID: "a", title: "T", start: date(2026, 1, 1, 9), end: date(2026, 1, 1, 10),
+                                   invitees: [Invitee(name: "Sam Lee", email: nil), Invitee(name: "Riley Okafor", email: nil)],
+                                   lines: lines, isFinal: true)
+        let content = make([record], selected: "a")
+        XCTAssertEqual(content.transcriptLines.map(\.speaker), [
+            MeetingSpeaker(text: "You", isGuess: false), MeetingSpeaker(text: "Sam Lee?", isGuess: true),
+            MeetingSpeaker(text: "Riley Okafor?", isGuess: true)])
+        XCTAssertEqual(content.transcriptLines.map(\.clock), ["0:00", "0:02", "0:04"])
+        XCTAssertEqual(content.transcriptRows[1], "0:02 Sam Lee?: This is Sam")
+    }
+
     func testTextsForAMeetingWithoutLines() {
         XCTAssertEqual(make([meeting("a", hour: 9, final: false)], selected: "a").detailText, "No transcript lines yet.")
         XCTAssertEqual(make([meeting("a", hour: 9)], selected: "a").detailText,

@@ -56,7 +56,7 @@ public enum VoiceConstants {
     public static let minVoiceMs = 8000, minVoiceLines = 2
     public static let pruningLevels: [Double] = [0.02, 0.05, 0.08, 0.11, 0.14, 0.17, 0.2]
     public static let maxVoices = 10
-    public static let mergeSimilarity = 0.7
+    public static let mergeSimilarity = VoiceNamingThresholds.remembered
 }
 
 public enum VoiceWindows {

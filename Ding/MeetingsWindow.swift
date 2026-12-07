@@ -41,8 +41,8 @@ struct MeetingsView: View {
                        let caption = VoiceStatusCaption.text(for: model.voices.status) {
                         Text(caption).font(.caption).foregroundStyle(.secondary)
                     }
-                    ForEach(Array(content.transcriptRows.enumerated()), id: \.offset) { _, row in
-                        Text(row).textSelection(.enabled)
+                    ForEach(Array(content.transcriptLines.enumerated()), id: \.offset) { _, line in
+                        Self.row(line).textSelection(.enabled)
                     }
                     if let text = content.detailText {
                         Text(text).foregroundStyle(.secondary)
@@ -53,5 +53,12 @@ struct MeetingsView: View {
             }
         }
         .frame(minWidth: 640, minHeight: 360)
+    }
+
+    /// "0:12 Sam?: text", the "?" of a guessed name in the secondary colour.
+    private static func row(_ line: TranscriptDisplayLine) -> Text {
+        let name = line.speaker.isGuess ? String(line.speaker.text.dropLast()) : line.speaker.text
+        let guess = line.speaker.isGuess ? Text("?").foregroundColor(.secondary) : Text("")
+        return Text("\(line.clock) \(name)") + guess + Text(": \(line.text)")
     }
 }
