@@ -41,6 +41,15 @@ struct MenuContentView: View {
                 NextMeetingCard(event: next, now: model.now, use24Hour: use24Hour) { model.join(next) }
                 Divider()
             }
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                RecordingControl(
+                    content: RecordingControlContent.make(
+                        availability: model.recorder.availability, target: model.recordingTarget,
+                        phase: model.recorder.phase, warnings: model.recorder.warnings, now: context.date),
+                    record: { model.startRecording() },
+                    stop: { model.stopRecording() })
+            }
+            Divider()
             if model.groups.isEmpty { emptyState } else { eventList }
         }
     }

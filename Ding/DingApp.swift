@@ -37,6 +37,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationWillTerminate(_ notification: Notification) {
         // Leave no stale socket behind for the helper to mistake for a running app.
-        MainActor.assumeIsolated { AppModel.shared.stopControlServer() }
+        MainActor.assumeIsolated {
+            AppModel.shared.stopControlServer()
+            AppModel.shared.recorder.shutdown()
+        }
     }
 }

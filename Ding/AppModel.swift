@@ -43,7 +43,18 @@ final class AppModel {
     @ObservationIgnored var presentAlert: (DingEvent, AlertMode) -> Void
     @ObservationIgnored var presentSettings: () -> Void = { SettingsWindowController.shared.show() }
 
-    init(calendar: CalendarSource? = nil, notifier: NotificationScheduling? = nil) {
+    let recorder: MeetingRecorder
+
+    init(calendar: CalendarSource? = nil, notifier: NotificationScheduling? = nil, recorder: MeetingRecorder? = nil) {
+        let version = ProcessInfo.processInfo.operatingSystemVersion
+        #if arch(arm64)
+        let appleSilicon = true
+        #else
+        let appleSilicon = false
+        #endif
+        self.recorder = recorder ?? MeetingRecorder(
+            launcher: HelperLauncher(), root: MeetingRecorder.defaultRoot(),
+            availability: RecorderAvailability.check(osVersion: version, isAppleSilicon: appleSilicon))
         self.calendar = calendar ?? CalendarStore()
         self.scheduler = Scheduler(notifier: notifier ?? UserNotificationScheduler())
         let alerts = AlertController()
@@ -63,6 +74,10 @@ final class AppModel {
 
     var nextEvent: DingEvent? {
         NextEvent.select(from: visibleEvents, now: now)
+    }
+
+    var recordingTarget: DingEvent? {
+        RecordingTarget.pick(events: events, now: now)
     }
 
     var menuBarText: String? {
@@ -208,6 +223,15 @@ final class AppModel {
             link: MeetingLink(service: .zoom, url: URL(string: "https://zoom.us/")!)
         )
         presentAlert(sample, settings.mode)
+    }
+
+    func startRecording() {
+        guard let event = recordingTarget else { return }
+        recorder.start(event: event)
+    }
+
+    func stopRecording() {
+        recorder.stop()
     }
 
     func openSettings() {

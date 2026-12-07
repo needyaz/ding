@@ -43,11 +43,14 @@ Deno.test("the licence is Yogurt's MIT licence and ships unchanged", async () =>
 
 Deno.test("project.yml builds the recorder and embeds it beside ding-mcp", async () => {
   const yml = await read("project.yml");
-  const audio = target(yml, "yogurt-audio");
+  const yogurt = target(yml, "yogurt-audio");
+  assert(yogurt.includes("type: tool"));
+  assert(/sources:\n\s+- Vendor\/yogurt\/yogurt-audio\/main\.swift/.test(yogurt));
+  const audio = target(yml, "ding-recorder");
   assert(audio.includes("type: tool"));
   assert(/sources:\n\s+- Vendor\/yogurt\/yogurt-audio\/main\.swift/.test(audio));
   const ding = target(yml, "Ding");
-  for (const name of ["yogurt-audio", "ding-mcp"]) {
+  for (const name of ["ding-recorder", "ding-mcp"]) {
     assert(
       new RegExp(`- target: ${name}\\n\\s+embed: true\\n\\s+codeSign: true\\n\\s+copy:\\n\\s+destination: wrapper\\n\\s+subpath: Contents/Helpers`).test(ding),
       `${name} must be embedded in Contents/Helpers`,
@@ -73,6 +76,27 @@ Deno.test("the recorder's entitlements and usage texts stay private and in Ding'
   const app = await read("Ding/Ding.entitlements");
   assertEquals(
     [...app.matchAll(/<key>([^<]+)<\/key>/g)].map((m) => m[1]).sort(),
-    ["com.apple.security.app-sandbox", "com.apple.security.application-groups", "com.apple.security.personal-information.calendars"],
+    [
+      "com.apple.security.app-sandbox",
+      "com.apple.security.application-groups",
+      "com.apple.security.device.audio-input",
+      "com.apple.security.personal-information.calendars",
+    ],
   );
+});
+
+Deno.test("the embedded recorder inherits Ding's sandbox and has Ding's usage texts", async () => {
+  const ent = await read("DingRecorderHelper/DingRecorder.entitlements");
+  assertEquals(
+    [...ent.matchAll(/<key>([^<]+)<\/key>/g)].map((m) => m[1]).sort(),
+    ["com.apple.security.app-sandbox", "com.apple.security.inherit"],
+  );
+  assertEquals([...ent.matchAll(/<true\/>/g)].length, 2);
+  for (const file of ["Ding/Info.plist", "DingRecorderHelper/Info.plist"]) {
+    const info = await read(file);
+    for (const key of ["NSMicrophoneUsageDescription", "NSAudioCaptureUsageDescription"]) {
+      const text = info.match(new RegExp(`<key>${key}</key>\\s*<string>([^<]*)</string>`))?.[1] ?? "";
+      assert(text.includes("Ding"), `${file}: ${key}`);
+    }
+  }
 });

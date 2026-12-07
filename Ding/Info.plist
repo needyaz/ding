@@ -32,9 +32,13 @@
 	<true/>
 	<key>LSUIElement</key>
 	<true/>
+	<key>NSAudioCaptureUsageDescription</key>
+	<string>Ding records the sound of the calls you choose to record, so it can write down what others say. Nothing leaves your Mac.</string>
 	<key>NSCalendarsFullAccessUsageDescription</key>
 	<string>Ding reads your calendar to show your next meeting and let you join it in one click. Your calendar stays on this Mac unless you let an AI assistant see it.</string>
 	<key>NSCalendarsUsageDescription</key>
 	<string>Ding reads your calendar to show your next meeting and let you join it in one click. Your calendar stays on this Mac unless you let an AI assistant see it.</string>
+	<key>NSMicrophoneUsageDescription</key>
+	<string>Ding records your voice in the meetings you choose to record, so it can write the transcript. Nothing leaves your Mac.</string>
 </dict>
 </plist>

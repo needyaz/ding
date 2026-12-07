@@ -3,7 +3,7 @@ import XCTest
 
 final class EmbeddedRecorderTests: XCTestCase {
     func testRecorderHelperIsEmbeddedAndExecutable() {
-        let url = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/yogurt-audio")
+        let url = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/ding-recorder")
         XCTAssertTrue(FileManager.default.fileExists(atPath: url.path))
         XCTAssertTrue(FileManager.default.isExecutableFile(atPath: url.path))
     }
