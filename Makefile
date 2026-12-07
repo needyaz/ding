@@ -135,8 +135,10 @@ test-core:
 	swift test
 
 .PHONY: test-app
-## [Tests] App-layer tests hosted in Ding Dev (quits a running Ding Dev first, never the installed Ding)
-test-app: generate stop-dev
+## [Tests] App-layer tests hosted in Ding Dev (quits only this checkout's Ding Dev first, never the installed Ding)
+test-app: generate
+	@# Anchored at the start of the command line, so the shell running this recipe is not matched.
+	-@pkill -f "^$(abspath $(BUILD_DIR))/.*/$(DEV_APP_NAME)" || true
 	@rm -rf $(BUILD_DIR)/test.xcresult
 	$(XCODEBUILD_DEV) -quiet test -destination 'platform=macOS' -enableCodeCoverage $(COVERAGE) -resultBundlePath $(BUILD_DIR)/test.xcresult || { status=$$?; \
 		echo "Failing tests:"; \
