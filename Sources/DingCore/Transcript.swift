@@ -6,13 +6,20 @@ public struct TranscriptLine: Equatable, Hashable, Sendable, Codable, Identifiab
     public var track: RecorderTrack
     /// Never empty or only spaces.
     public var text: String
+    /// Which voice on the other side said it, 1 = the most heard; set after the meeting, only on `them` lines.
+    public var speakerNumber: Int?
+    /// The voice prints of the line's windows, kept for telling voices apart; no audio.
+    public var prints: [VoicePrint]?
     public var id: String { "\(track.rawValue)-\(startMs)" }
 
-    public init(startMs: Int, endMs: Int, track: RecorderTrack, text: String) {
+    public init(startMs: Int, endMs: Int, track: RecorderTrack, text: String,
+                speakerNumber: Int? = nil, prints: [VoicePrint]? = nil) {
         self.startMs = startMs
         self.endMs = endMs
         self.track = track
         self.text = text
+        self.speakerNumber = speakerNumber
+        self.prints = prints
     }
 
 }
@@ -77,7 +84,15 @@ public enum TranscriptFormat {
     }
 
     public static func row(_ line: TranscriptLine) -> String {
-        "\(clock(ms: line.startMs)) \(line.track == .me ? "You" : "Others"): \(line.text)"
+        let who: String
+        if line.track == .me {
+            who = "You"
+        } else if let number = line.speakerNumber {
+            who = SpeakerLabel.text(forNumber: number)
+        } else {
+            who = "Others"
+        }
+        return "\(clock(ms: line.startMs)) \(who): \(line.text)"
     }
 
     public static func listTitle(_ m: MeetingRecord) -> String {

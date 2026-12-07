@@ -37,6 +37,10 @@ struct MeetingsView: View {
         } detail: {
             ScrollView {
                 VStack(alignment: .leading, spacing: 6) {
+                    if model.voices.statusMeetingID == nil || model.voices.statusMeetingID == meetings.selectedID,
+                       let caption = VoiceStatusCaption.text(for: model.voices.status) {
+                        Text(caption).font(.caption).foregroundStyle(.secondary)
+                    }
                     ForEach(Array(content.transcriptRows.enumerated()), id: \.offset) { _, row in
                         Text(row).textSelection(.enabled)
                     }

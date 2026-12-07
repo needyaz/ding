@@ -3,7 +3,7 @@ import KeyboardShortcuts
 import DingCore
 
 enum SettingsTab: String, CaseIterable {
-    case general, calendars, meetings, notifications, shortcuts, aiAccess
+    case general, calendars, meetings, notifications, shortcuts, aiAccess, notes
 }
 
 struct SettingsView: View {
@@ -50,6 +50,9 @@ struct SettingsView: View {
             assistantsTab
                 .tabItem { Label("AI Access", systemImage: "sparkles") }
                 .tag(SettingsTab.aiAccess)
+            NotesTab()
+                .tabItem { Label("Notes", systemImage: "note.text") }
+                .tag(SettingsTab.notes)
         }
     }
 
@@ -205,6 +208,22 @@ struct ServiceOpenPicker: View {
             Divider()
             ForEach(browsers) { Text($0.name).tag($0.bundleID) }
         }
+    }
+}
+
+// MARK: - Notes
+
+struct NotesTab: View {
+    /// The labels the tab renders from.
+    static let rows = ["Tell voices apart"]
+
+    @AppStorage(Pref.tellVoicesApart) private var tellVoicesApart = Pref.Default.tellVoicesApart
+
+    var body: some View {
+        Form {
+            Toggle(Self.rows[0], isOn: $tellVoicesApart)
+        }
+        .formStyle(.grouped)
     }
 }
 

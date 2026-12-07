@@ -45,13 +45,19 @@ final class AppModel {
 
     let recorder: MeetingRecorder
     let meetings: MeetingsModel
+    let voices: MeetingVoices
+    /// Set when the real voice work is built: they follow the recording being made.
+    @ObservationIgnored private var voiceStore: MeetingVoiceStore?
+    @ObservationIgnored private var themAudio: FileThemAudio?
+    @ObservationIgnored private var voiceChain: Task<Void, Never>?
+    @ObservationIgnored private var voiceJobs = 0
     /// The recording's transcript is saved at most this often while it grows.
     private static let saveInterval: TimeInterval = 1
     @ObservationIgnored private var lastSave = Date.distantPast
     @ObservationIgnored private var saveTask: Task<Void, Never>?
 
     init(calendar: CalendarSource? = nil, notifier: NotificationScheduling? = nil, recorder: MeetingRecorder? = nil,
-         meetings: MeetingsModel? = nil, speech: SpeechTranscribing? = nil) {
+         meetings: MeetingsModel? = nil, speech: SpeechTranscribing? = nil, voices: MeetingVoices? = nil) {
         let version = ProcessInfo.processInfo.operatingSystemVersion
         #if arch(arm64)
         let appleSilicon = true
@@ -63,11 +69,27 @@ final class AppModel {
             availability: RecorderAvailability.check(osVersion: version, isAppleSilicon: appleSilicon),
             speech: speech ?? (LaunchEnvironment.isUnderTests ? nil : AppleSpeechTranscriber()))
         self.meetings = meetings ?? MeetingsModel(store: MeetingStore(root: MeetingRecorder.defaultRoot()))
+        if let voices {
+            self.voices = voices
+        } else {
+            // No voice model exists yet, so the real one has no embedder and does nothing.
+            let store = MeetingVoiceStore(meetings: self.meetings)
+            let audio = FileThemAudio()
+            self.voiceStore = store
+            self.themAudio = audio
+            self.voices = MeetingVoices(embedder: { nil }, audio: audio,
+                                        isEnabled: { Pref.defaults.bool(forKey: Pref.tellVoicesApart) }, store: store)
+        }
         self.calendar = calendar ?? CalendarStore()
         self.scheduler = Scheduler(notifier: notifier ?? UserNotificationScheduler())
         let alerts = AlertController()
         self.presentAlert = { alerts.show($0, mode: $1) }
         self.recorder.onFinished = { [weak self] in self?.recordingFinished($0) }
+        self.recorder.onThemLines = { [weak self] in self?.themLinesFinal($0) }
+        self.recorder.afterFinished = { [weak self] record in
+            guard let self else { return }
+            await endVoiceWork(of: record)
+        }
         // A transcript still growing at launch was cut off by a crash or force-quit: it is over.
         for var record in self.meetings.records where !record.isFinal {
             record.isFinal = true
@@ -106,6 +128,37 @@ final class AppModel {
                 if let latest = recorder.current, !latest.isFinal { meetings.upsert(latest) }
             }
         }
+    }
+
+    /// The voice work reads the recording with this id.
+    private func followRecording(_ id: String, files: MeetingFiles?) {
+        voiceStore?.meetingID = id
+        themAudio?.use(files)
+    }
+
+    /// Ended meetings get their voice work one at a time, each on its own meeting's lines and audio; while one is
+    /// waiting or running, live lines of a newer recording are left to that recording's own end.
+    private func endVoiceWork(of record: MeetingRecord) async {
+        // The folder is named after the meeting, beside the folder of whichever recording is current.
+        let files = recorder.files.map { MeetingFiles(directory: $0.directory.deletingLastPathComponent()
+            .appendingPathComponent(record.id, isDirectory: true)) }
+        voiceJobs += 1
+        let previous = voiceChain
+        let job = Task { @MainActor in
+            await previous?.value
+            followRecording(record.id, files: files)
+            voices.statusMeetingID = record.id
+            await voices.meetingEnded()
+        }
+        voiceChain = job
+        await job.value
+        voiceJobs -= 1
+    }
+
+    private func themLinesFinal(_ lines: [TranscriptLine]) {
+        guard voiceJobs == 0 else { return }
+        if let id = recorder.current?.id { followRecording(id, files: recorder.files) }
+        for line in lines { voices.lineFinalized(VoiceLine(id: line.id, startMs: line.startMs, endMs: line.endMs)) }
     }
 
     private func recordingFinished(_ record: MeetingRecord) {

@@ -55,8 +55,8 @@ final class ScreenshotTests: XCTestCase {
     }
 
     func testEveryTabCanBeShown() {
-        XCTAssertEqual(SettingsTab.allCases.count, 6)
-        XCTAssertEqual(Set(SettingsTab.allCases.map(\.rawValue)).count, 6)
+        XCTAssertEqual(SettingsTab.allCases.count, 7)
+        XCTAssertEqual(Set(SettingsTab.allCases.map(\.rawValue)).count, 7)
     }
 
     // MARK: Fixtures

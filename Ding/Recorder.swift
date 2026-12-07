@@ -56,6 +56,13 @@ final class MeetingRecorder {
     private(set) var current: MeetingRecord?
     /// Called once per run when its transcript is final (or, when Ding quits, as far as it got).
     @ObservationIgnored var onFinished: (@MainActor (MeetingRecord) -> Void)?
+    /// Called for the lines of the other side's track as they become final.
+    @ObservationIgnored var onThemLines: (@MainActor ([TranscriptLine]) -> Void)?
+    /// Work on the final transcript that reads the audio: the audio is deleted when it returns, whatever the outcome.
+    /// Quitting Ding does not wait for it.
+    /// Recordings whose audio waits for the voice work, by folder.
+    @ObservationIgnored private var awaitingVoiceWork: [String: MeetingFiles] = [:]
+    @ObservationIgnored var afterFinished: (@MainActor (MeetingRecord) async -> Void)?
 
     @ObservationIgnored private let root: URL?
     @ObservationIgnored private let now: () -> Date
@@ -146,7 +153,14 @@ final class MeetingRecorder {
 
     /// Called when Ding quits: stops the recorder and deletes the audio before returning.
     func shutdown() {
-        guard let run, !run.completed else { return }
+        // Earlier meetings whose voice work is still queued or running: quitting does not wait.
+        for files in awaitingVoiceWork.values { files.deleteAudio() }
+        awaitingVoiceWork = [:]
+        guard let run else { return }
+        guard !run.completed else {
+            run.files.deleteAudio()
+            return
+        }
         let active = phase == .starting || phase == .stopping || isRecording
         if active { sendStop(run) }
         graceTask?.cancel()
@@ -155,7 +169,7 @@ final class MeetingRecorder {
             run.finished = true
             run.endedAt = run.stoppedAt ?? now()
         }
-        complete(run)
+        complete(run, waitsForWork: false)
         if active { phase = .idle }
     }
 
@@ -215,16 +229,30 @@ final class MeetingRecorder {
         }
     }
 
-    /// The run's record becomes final and its audio goes, once.
-    private func complete(_ run: Run) {
+    /// The run's record becomes final and its audio goes, once: after `afterFinished` has returned, unless Ding is quitting.
+    private func complete(_ run: Run, waitsForWork: Bool = true) {
         guard !run.completed else { return }
         run.completed = true
-        run.files.deleteAudio()
-        guard var record = run.record else { return }
+        let work = waitsForWork ? afterFinished : nil
+        guard var record = run.record else {
+            run.files.deleteAudio()
+            return
+        }
+        if work == nil { run.files.deleteAudio() }
         record.isFinal = true
         record.end = run.endedAt ?? now()
         update(run, record)
         onFinished?(record)
+        if let work {
+            let final = record
+            let key = run.files.directory.path
+            awaitingVoiceWork[key] = run.files
+            Task { @MainActor in
+                await work(final)
+                awaitingVoiceWork[key] = nil
+                run.files.deleteAudio()
+            }
+        }
     }
 
     private func update(_ run: Run, _ record: MeetingRecord) {
@@ -254,6 +282,8 @@ final class MeetingRecorder {
         guard !run.completed, var record = run.record else { return }
         record.lines = TranscriptFormat.merge(record.lines, adding: lines)
         update(run, record)
+        let them = lines.filter { $0.track == .them }
+        if !them.isEmpty { onThemLines?(them) }
     }
 
     private func fail(_ run: Run, _ failure: RecorderFailure) {

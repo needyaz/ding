@@ -25,13 +25,16 @@ class IsolatedDefaultsTestCase: XCTestCase {
 extension AppModel {
     /// A model wired to fakes: no EventKit, no notification center.
     static func test(calendar: CalendarSource? = nil, notifier: NotificationScheduling? = nil, recorder: MeetingRecorder? = nil,
-                     speech: SpeechTranscribing? = nil, meetings: MeetingsModel? = nil) -> AppModel {
+                     speech: SpeechTranscribing? = nil, meetings: MeetingsModel? = nil, voices: MeetingVoices? = nil) -> AppModel {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("DingTests-\(UUID().uuidString)", isDirectory: true)
         let speech = speech ?? FakeSpeechTranscriber()
         let recorder = recorder ?? MeetingRecorder(launcher: FakeRecorderLauncher(), root: root, speech: speech)
         let meetings = meetings ?? MeetingsModel(store: MeetingStore(root: root))
         let model = AppModel(calendar: calendar ?? FakeCalendar(), notifier: notifier ?? FakeNotifier(), recorder: recorder,
-                             meetings: meetings, speech: speech)
+                             meetings: meetings, speech: speech,
+                             voices: voices ?? MeetingVoices(embedder: { FakeVoiceEmbedder() }, audio: FakeThemAudio(),
+                                                             isEnabled: { Pref.defaults.bool(forKey: Pref.tellVoicesApart) },
+                                                             store: FakeVoiceStore()))
         model.startsControlServer = false  // the socket belongs to the real app
         return model
     }

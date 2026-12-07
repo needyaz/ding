@@ -27,6 +27,7 @@ enum Pref {
     static let alertUnconfirmed = "alertUnconfirmed"
     static let controlReadSchedule = "controlReadSchedule"
     static let controlOpenMeetings = "controlOpenMeetings"
+    static let tellVoicesApart = "tellVoicesApart"
 
     /// How links for `service` open: "native", "default", or a browser's bundle ID.
     static func openKey(_ service: MeetingService) -> String { "open.\(service.rawValue)" }
@@ -55,6 +56,8 @@ enum Pref {
         /// An assistant can do nothing until the user turns it on.
         static let controlReadSchedule = false
         static let controlOpenMeetings = false
+        /// On, but nothing runs until a voice model is present.
+        static let tellVoicesApart = true
     }
 
     /// Choices offered in Preferences.
@@ -82,6 +85,7 @@ enum Pref {
             alertUnconfirmed: Default.alertUnconfirmed,
             controlReadSchedule: Default.controlReadSchedule,
             controlOpenMeetings: Default.controlOpenMeetings,
+            tellVoicesApart: Default.tellVoicesApart,
         ]
         for service in MeetingService.allCases {
             values[openKey(service)] = OpenTarget.defaultValue(for: service)
