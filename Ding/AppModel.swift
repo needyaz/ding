@@ -76,7 +76,7 @@ final class AppModel {
             root: inert ? nil : MeetingRecorder.defaultRoot(),
             availability: RecorderAvailability.check(osVersion: version, isAppleSilicon: appleSilicon),
             speech: speech ?? (inert ? nil : AppleSpeechTranscriber()))
-        self.meetings = meetings ?? MeetingsModel(store: MeetingStore(root: MeetingRecorder.defaultRoot()))
+        self.meetings = meetings ?? MeetingsModel(store: MeetingStore(root: inert ? nil : MeetingRecorder.defaultRoot()))
         if let voices {
             self.voices = voices
         } else {

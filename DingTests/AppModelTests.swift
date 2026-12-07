@@ -115,4 +115,25 @@ final class AppModelTests: IsolatedDefaultsTestCase {
         XCTAssertTrue(fresh.accounts.isEmpty)
         XCTAssertEqual(fresh.prefsVersion, 0)
     }
+
+    func testModelWithoutMeetingsArgumentNeverTouchesTheRealMeetingsFolder() throws {
+        let root = try XCTUnwrap(MeetingRecorder.defaultRoot())
+        let unfinishedID = UUID().uuidString
+        let newID = UUID().uuidString
+        defer {
+            for id in [unfinishedID, newID] {
+                try? FileManager.default.removeItem(at: root.appendingPathComponent("Meetings/\(id)", isDirectory: true))
+            }
+        }
+        let unfinished = MeetingRecord(id: unfinishedID, eventID: "e", title: "Crashed", start: now, end: now.addingTimeInterval(60))
+        try MeetingStore(root: root).save(unfinished)
+
+        let fresh = AppModel(calendar: FakeCalendar(), notifier: FakeNotifier())
+        XCTAssertFalse(fresh.meetings.records.contains { $0.id == unfinishedID })
+        fresh.meetings.upsert(MeetingRecord(id: newID, eventID: "e", title: "New", start: now, end: now.addingTimeInterval(60)))
+
+        let stored = MeetingStore(root: root).load()
+        XCTAssertFalse(stored.contains { $0.id == newID })
+        XCTAssertEqual(stored.first { $0.id == unfinishedID }?.isFinal, false)
+    }
 }
