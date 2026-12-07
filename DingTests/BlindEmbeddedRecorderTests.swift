@@ -3,9 +3,9 @@ import XCTest
 
 final class BlindEmbeddedRecorderTests: XCTestCase {
     func testRecorderHelperIsEmbeddedAndExecutable() {
-        let url = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/yogurt-audio")
+        let url = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/ding-recorder")
         XCTAssertTrue(FileManager.default.fileExists(atPath: url.path),
-                      "Expected the recorder helper at Contents/Helpers/yogurt-audio in the app, but no file is there")
+                      "Expected the recorder helper at Contents/Helpers/ding-recorder in the app, but no file is there")
         XCTAssertTrue(FileManager.default.isExecutableFile(atPath: url.path),
                       "Expected the recorder helper to be executable, but it is not")
     }
