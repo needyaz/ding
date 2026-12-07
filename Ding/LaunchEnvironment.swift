@@ -24,3 +24,20 @@ final class InertNotifier: NotificationScheduling {
     func requestPermission() {}
     func replaceAll(with notifications: [PlannedNotification]) {}
 }
+
+/// Stands in for the recorder helper when the app is the test host: nothing is started and nothing is reported.
+final class InertRecorderLauncher: RecorderLaunching {
+    private final class Process: RecorderProcess {
+        func send(_ command: String) {}
+        func terminate() {}
+    }
+
+    init() {}
+
+    func launch(arguments: [String],
+                onOutput: @escaping @MainActor (Data) -> Void,
+                onError: @escaping @MainActor (String) -> Void,
+                onExit: @escaping @MainActor (Int32) -> Void) throws -> RecorderProcess {
+        Process()
+    }
+}

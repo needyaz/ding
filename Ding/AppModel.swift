@@ -70,10 +70,12 @@ final class AppModel {
         #else
         let appleSilicon = false
         #endif
+        let inert = LaunchEnvironment.isUnderTests
         self.recorder = recorder ?? MeetingRecorder(
-            launcher: HelperLauncher(), root: MeetingRecorder.defaultRoot(),
+            launcher: inert ? InertRecorderLauncher() : HelperLauncher(),
+            root: inert ? nil : MeetingRecorder.defaultRoot(),
             availability: RecorderAvailability.check(osVersion: version, isAppleSilicon: appleSilicon),
-            speech: speech ?? (LaunchEnvironment.isUnderTests ? nil : AppleSpeechTranscriber()))
+            speech: speech ?? (inert ? nil : AppleSpeechTranscriber()))
         self.meetings = meetings ?? MeetingsModel(store: MeetingStore(root: MeetingRecorder.defaultRoot()))
         if let voices {
             self.voices = voices

@@ -6,6 +6,12 @@ import DingCore
 /// The record button, reached the way a user reaches it: the menu view over a model with events.
 @MainActor
 final class AppModelRecorderTests: IsolatedDefaultsTestCase {
+    func testTestModelsGetARecorderThatTouchesNothingReal() {
+        let model = AppModel(calendar: FakeCalendar(), notifier: FakeNotifier())
+        XCTAssertTrue(model.recorder.launcher is InertRecorderLauncher)
+        XCTAssertNil(model.recorder.meetingsFolder)
+    }
+
     private func model(events: [DingEvent]) -> AppModel {
         let calendar = FakeCalendar()
         calendar.stubEvents = events

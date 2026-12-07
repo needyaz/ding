@@ -51,7 +51,7 @@ final class SettledSpecConflictsTests: IsolatedDefaultsTestCase {
     // MARK: DING-TEST-001
 
     func test_DING_TEST_001_keeps_aModelBuiltWithFakesStartsTheControlServerUnlessATestTurnsItOff() {
-        let normal = AppModel(calendar: FakeCalendar(), notifier: FakeNotifier(), recorder: MeetingRecorder(launcher: FakeRecorderLauncher(), root: nil))
+        let normal = AppModel(calendar: FakeCalendar(), notifier: FakeNotifier())
         XCTAssertTrue(normal.startsControlServer, "DING-TEST-001: a normal model starts the control server")
         XCTAssertFalse(AppModel.test().startsControlServer, "DING-TEST-001: a test model does not")
     }

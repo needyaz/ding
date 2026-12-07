@@ -65,6 +65,8 @@ final class MeetingRecorder {
     @ObservationIgnored var afterFinished: (@MainActor (MeetingRecord) async -> Void)?
 
     @ObservationIgnored private let root: URL?
+    /// The folder the recorder was given, nil when it has none.
+    var meetingsFolder: URL? { root }
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private let stopGrace: TimeInterval
     @ObservationIgnored private var run: Run?
