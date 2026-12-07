@@ -138,7 +138,13 @@ test-core:
 ## [Tests] App-layer tests hosted in Ding Dev (quits a running Ding Dev first, never the installed Ding)
 test-app: generate stop-dev
 	@rm -rf $(BUILD_DIR)/test.xcresult
-	$(XCODEBUILD_DEV) -quiet test -destination 'platform=macOS' -enableCodeCoverage $(COVERAGE) -resultBundlePath $(BUILD_DIR)/test.xcresult
+	$(XCODEBUILD_DEV) -quiet test -destination 'platform=macOS' -enableCodeCoverage $(COVERAGE) -resultBundlePath $(BUILD_DIR)/test.xcresult || { status=$$?; \
+		echo "Failing tests:"; \
+		if list=$$(xcrun xcresulttool get test-results tests --path $(BUILD_DIR)/test.xcresult 2>/dev/null | \
+			osascript -l JavaScript -e 'var d=$$.NSFileHandle.fileHandleWithStandardInput.readDataToEndOfFile;var j=JSON.parse(ObjC.unwrap($$.NSString.alloc.initWithDataEncoding(d,4)));var o=[];function w(n,s){if(n.nodeType=="Test Suite")s=n.name;if(n.nodeType=="Test Case"&&n.result=="Failed"){var m=(n.children||[]).filter(function(c){return c.nodeType=="Failure Message"}).map(function(c){return c.name}).join("; ");o.push("  "+s+"."+n.name+(m?": "+m:""))}(n.children||[]).forEach(function(c){w(c,s)})}(j.testNodes||[]).forEach(function(n){w(n,"")});o.join("\n")' 2>/dev/null); then \
+			if [ -n "$$list" ]; then echo "$$list"; else echo "  (no failed test case found; the run failed before or outside a test, see the output above)"; fi; \
+		else echo "  (result bundle could not be read)"; fi; \
+		exit $$status; }
 
 .PHONY: build-for-testing
 ## [Build] Compile Ding Dev and the unit-test targets without running anything (unsigned, no provisioning)
