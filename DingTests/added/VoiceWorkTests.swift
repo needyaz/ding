@@ -130,6 +130,19 @@ final class VoiceWorkTests: IsolatedDefaultsTestCase {
         XCTAssertEqual(reads.count, 0)
     }
 
+    func testAShortLineIsStoredWithNoPrintsWithoutMakingTheEmbedderOrReadingAudio() async {
+        store.lines = [TranscriptLine(startMs: 0, endMs: 300, track: .them, text: "short")]
+        let reads = Reads()
+        audio.onSamples = { _, _ in reads.add() }
+        let voices = voices()
+        voices.lineFinalized(VoiceLine(id: "them-0", startMs: 0, endMs: 300))
+        for _ in 0..<500 where store.lines[0].prints == nil { try? await Task.sleep(for: .milliseconds(10)) }
+        XCTAssertEqual(store.lines[0].prints, [])
+        XCTAssertEqual(made, 0)
+        XCTAssertEqual(embedder.embedCount, 0)
+        XCTAssertEqual(reads.count, 0)
+    }
+
     func testALineWhoseAudioEndsEarlyDoesNotFailTheMeeting() async {
         meeting()
         store.lines.append(TranscriptLine(startMs: 21000, endMs: 24000, track: .them, text: "late"))

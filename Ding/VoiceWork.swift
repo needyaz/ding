@@ -101,9 +101,11 @@ final class MeetingVoices {
     private func makePrints(for line: VoiceLine, allowPartial: Bool) async throws -> [VoicePrint]? {
         let (audio, lazy) = (self.audio, self.lazy)
         return try await Task.detached {
+            // A line with no window needs no embedder and no audio.
+            let windows = VoiceWindows.plan(lines: [line])
+            if windows.isEmpty { return [] }
             // Without an embedder the audio is not even opened.
             guard let embedder = lazy.get() else { return nil }
-            let windows = VoiceWindows.plan(lines: [line])
             var prints: [VoicePrint] = []
             for window in windows {
                 guard let samples = audio.samples(startMs: window.startMs, endMs: window.endMs) else {
@@ -112,7 +114,7 @@ final class MeetingVoices {
                 }
                 prints.append(try embedder.embed(samples: samples))
             }
-            return windows.isEmpty || !prints.isEmpty ? prints : nil
+            return prints.isEmpty ? nil : prints
         }.value
     }
 }
