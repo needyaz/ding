@@ -3,7 +3,7 @@ import KeyboardShortcuts
 import DingCore
 
 enum SettingsTab: String, CaseIterable {
-    case general, calendars, meetings, notifications, shortcuts, aiAccess, notes
+    case general, calendars, meetings, notifications, shortcuts, aiAccess, voices, notes
 }
 
 struct SettingsView: View {
@@ -50,7 +50,10 @@ struct SettingsView: View {
             assistantsTab
                 .tabItem { Label("AI Access", systemImage: "sparkles") }
                 .tag(SettingsTab.aiAccess)
-            NotesTab()
+            VoicesSettingsView(service: model.voiceMemory)
+                .tabItem { Label("Voices", systemImage: "waveform") }
+                .tag(SettingsTab.voices)
+            NotesTab(voiceMemory: model.voiceMemory)
                 .tabItem { Label("Notes", systemImage: "note.text") }
                 .tag(SettingsTab.notes)
         }
@@ -217,8 +220,12 @@ struct NotesTab: View {
     /// The labels the tab renders from.
     static let rows = ["Tell voices apart", "Check who spoke"]
 
+    /// The remember switches are shown when there is a service to ask.
+    var voiceMemory: VoiceMemoryService?
     @AppStorage(Pref.tellVoicesApart) private var tellVoicesApart = Pref.Default.tellVoicesApart
     @AppStorage(Pref.checkWhoSpoke) private var checkWhoSpoke = Pref.Default.checkWhoSpoke.rawValue
+
+    init(voiceMemory: VoiceMemoryService? = nil) { self.voiceMemory = voiceMemory }
 
     var body: some View {
         Form {
@@ -226,8 +233,22 @@ struct NotesTab: View {
             Picker(Self.rows[1], selection: $checkWhoSpoke) {
                 ForEach(CheckWhoSpoke.allCases, id: \.rawValue) { Text($0.title).tag($0.rawValue) }
             }
+            if let voiceMemory {
+                Toggle("Remember voices of named people", isOn: binding(.named, voiceMemory))
+                Toggle("Remember unknown voices", isOn: binding(.unknown, voiceMemory))
+            }
         }
         .formStyle(.grouped)
+        .sheet(isPresented: Binding(get: { voiceMemory?.pendingSwitch != nil },
+                                    set: { if !$0 { voiceMemory?.cancelExplanation() } })) {
+            VoiceMemoryExplanationView(onTurnOn: { voiceMemory?.confirmExplanation() },
+                                       onCancel: { voiceMemory?.cancelExplanation() })
+        }
+    }
+
+    private func binding(_ kind: VoiceKinds, _ service: VoiceMemoryService) -> Binding<Bool> {
+        Binding(get: { kind == .named ? service.remembersNamed : service.remembersUnknown },
+                set: { service.setRemember(kind, to: $0) })
     }
 }
 

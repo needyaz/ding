@@ -37,6 +37,10 @@ struct MeetingsView: View {
         } detail: {
             ScrollView {
                 VStack(alignment: .leading, spacing: 6) {
+                    if let notice = model.voiceMemory.lastNotice,
+                       model.voiceMemory.lastNoticeMeetingID == meetings.selectedID {
+                        Text(notice).font(.caption).foregroundStyle(.secondary)
+                    }
                     if model.voices.statusMeetingID == nil || model.voices.statusMeetingID == meetings.selectedID,
                        let caption = VoiceStatusCaption.text(for: model.voices.status) {
                         Text(caption).font(.caption).foregroundStyle(.secondary)

@@ -70,3 +70,45 @@ final class MeetingsModel {
                                    dateFormatter: dateFormatter)
     }
 }
+
+extension MeetingsModel: MeetingVoiceAccess {
+    func voices(inMeeting id: String) -> [MeetingVoiceSummary] {
+        guard let record = records.first(where: { $0.id == id }) else { return [] }
+        let userNamed = Set((record.speakers ?? []).filter(\.isUserSet).map(\.id))
+        var order: [String] = []
+        var groups: [String: [TranscriptLine]] = [:]
+        for line in record.lines where line.track == .them {
+            if groups[line.speakerID] == nil { order.append(line.speakerID) }
+            groups[line.speakerID, default: []].append(line)
+        }
+        return order.compactMap { voiceID in
+            let lines = groups[voiceID] ?? []
+            let prints = lines.flatMap { $0.prints ?? [] }
+            guard let print = VoicePrint.average(prints.map { ($0, 1) }) else { return nil }
+            return MeetingVoiceSummary(voiceID: voiceID, isUserNamed: userNamed.contains(voiceID), print: print,
+                                       lineCount: lines.filter { !($0.prints ?? []).isEmpty }.count,
+                                       sample: lines.first?.text, meetingEnd: record.end)
+        }
+    }
+
+    func setLabel(meetingID: String, voiceID: String, name: String) {
+        guard let record = records.first(where: { $0.id == meetingID }) else { return }
+        let speakers = record.speakers ?? MeetingSpeaker.derive(lines: record.lines, invitees: record.invitees)
+        applySpeakerEdit(SpeakerEdits.name(voiceID, as: name, in: speakers), from: voiceID, name: name, meetingID: meetingID)
+    }
+
+    func meetingEnd(_ id: String) -> Date? {
+        records.first { $0.id == id }?.end
+    }
+
+    /// Stores an edit's speakers; when the edited speaker was merged into one that already had the name, its lines follow.
+    func applySpeakerEdit(_ edited: [MeetingSpeaker], from speakerID: String, name: String, meetingID: String) {
+        guard let record = records.first(where: { $0.id == meetingID }) else { return }
+        var lines = record.lines
+        if !edited.contains(where: { $0.id == speakerID }),
+           let target = edited.first(where: { !$0.isMe && $0.name?.lowercased() == name.lowercased() }) {
+            for i in lines.indices where lines[i].speakerID == speakerID { lines[i].speakerID = target.id }
+        }
+        saveSpeakers(meetingID: meetingID, speakers: edited, lines: lines)
+    }
+}

@@ -280,10 +280,12 @@ public struct MeetingSpeaker: Equatable, Sendable, Identifiable, Codable {
     public var needsCheck: Bool { !isMe && (isGuess || name == nil) }
 
     /// The speakers of a meeting from its lines and invitees by the naming rules, in order of first appearance.
-    public static func derive(lines: [TranscriptLine], invitees: [Invitee]) -> [MeetingSpeaker] {
+    /// `remembered` holds the remembered named voice each voice number resembles, if any.
+    public static func derive(lines: [TranscriptLine], invitees: [Invitee],
+                              remembered: [Int: RememberedMatch] = [:]) -> [MeetingSpeaker] {
         let labels = MeetingVoiceLabels.make(
             lines: lines.map { ($0.track.rawValue, $0.speakerNumber, $0.text) },
-            candidates: invitees.filter { $0.response != .declined }).labels
+            candidates: invitees.filter { $0.response != .declined }, remembered: remembered).labels
         var seen = Set<String>()
         var result: [MeetingSpeaker] = []
         for line in lines where seen.insert(line.speakerID).inserted {
@@ -308,10 +310,12 @@ public struct MeetingVoiceLabels: Equatable, Sendable {
     /// One per input line, same order.
     public var speakers: [MeetingSpeaker]
 
-    public static func make(lines: [(track: String, voice: Int?, text: String)], candidates: [Invitee]) -> MeetingVoiceLabels {
+    public static func make(lines: [(track: String, voice: Int?, text: String)], candidates: [Invitee],
+                            remembered: [Int: RememberedMatch] = [:]) -> MeetingVoiceLabels {
         let voices = Set(lines.compactMap { $0.track == "them" ? $0.voice : nil }).sorted()
         let evidence = voices.map { v in
-            VoiceEvidence(voice: v, lines: lines.filter { $0.track == "them" && $0.voice == v }.map(\.text))
+            VoiceEvidence(voice: v, lines: lines.filter { $0.track == "them" && $0.voice == v }.map(\.text),
+                          remembered: remembered[v])
         }
         let labels = VoiceNaming.label(evidence: evidence, candidates: candidates)
         let speakers = lines.map { line -> MeetingSpeaker in

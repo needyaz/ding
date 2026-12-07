@@ -46,6 +46,7 @@ final class AppModel {
     let recorder: MeetingRecorder
     let meetings: MeetingsModel
     let voices: MeetingVoices
+    let voiceMemory: VoiceMemoryService
     let checkNotifier: CheckNotifier
     /// The meeting whose "Check who spoke" sheet is open.
     var checkSheetMeetingID: String?
@@ -62,7 +63,7 @@ final class AppModel {
 
     init(calendar: CalendarSource? = nil, notifier: NotificationScheduling? = nil, recorder: MeetingRecorder? = nil,
          meetings: MeetingsModel? = nil, speech: SpeechTranscribing? = nil, voices: MeetingVoices? = nil,
-         checkNotifier: CheckNotifier? = nil) {
+         checkNotifier: CheckNotifier? = nil, voiceMemory: VoiceMemoryService? = nil) {
         let version = ProcessInfo.processInfo.operatingSystemVersion
         #if arch(arm64)
         let appleSilicon = true
@@ -85,6 +86,12 @@ final class AppModel {
             self.voices = MeetingVoices(embedder: { nil }, audio: audio,
                                         isEnabled: { Pref.defaults.bool(forKey: Pref.tellVoicesApart) }, store: store)
         }
+        // Under tests the real one keeps its file in a temporary folder, never the app's container.
+        self.voiceMemory = voiceMemory ?? VoiceMemoryService(
+            store: FileVoiceStore(root: LaunchEnvironment.isUnderTests
+                ? FileManager.default.temporaryDirectory.appendingPathComponent("DingVoices-\(UUID().uuidString)", isDirectory: true)
+                : FileVoiceStore.defaultRoot()),
+            access: self.meetings, preferences: Preferences())
         self.checkNotifier = checkNotifier ?? CheckNotifier(
             notifier: LaunchEnvironment.isUnderTests ? InertCheckNotifier() : UserCheckNotifier(),
             setting: { Pref.checkWhoSpokeSetting })
@@ -103,6 +110,7 @@ final class AppModel {
             record.isFinal = true
             self.meetings.upsert(record)
         }
+        self.voiceMemory.housekeeping()
         watchRecording()
     }
 
@@ -157,6 +165,7 @@ final class AppModel {
             followRecording(record.id, files: files)
             voices.statusMeetingID = record.id
             await voices.meetingEnded()
+            voiceMemory.meetingEnded(id: record.id)
         }
         voiceChain = job
         await job.value
@@ -375,25 +384,52 @@ final class AppModel {
     func speakers(meetingID: String) -> [MeetingSpeaker] {
         guard let record = meetings.records.first(where: { $0.id == meetingID }) else { return [] }
         if let stored = record.speakers { return stored }
-        if let c = derivedSpeakers[meetingID], c.lines == record.lines, c.invitees == record.invitees { return c.speakers }
-        let derived = MeetingSpeaker.derive(lines: record.lines, invitees: record.invitees)
-        derivedSpeakers[meetingID] = (record.lines, record.invitees, derived)
+        let revision = voiceMemory.revision
+        if let c = derivedSpeakers[meetingID], c.lines == record.lines, c.invitees == record.invitees,
+           c.revision == revision { return c.speakers }
+        let derived = MeetingSpeaker.derive(lines: record.lines, invitees: record.invitees,
+                                            remembered: rememberedMatches(in: record.lines))
+        derivedSpeakers[meetingID] = (record.lines, record.invitees, revision, derived)
         return derived
     }
 
+    /// The remembered named voice each voice number of the lines resembles most.
+    private func rememberedMatches(in lines: [TranscriptLine]) -> [Int: RememberedMatch] {
+        var prints: [Int: [VoicePrint]] = [:]
+        for line in lines where line.track == .them {
+            if let number = line.speakerNumber { prints[number, default: []] += line.prints ?? [] }
+        }
+        var result: [Int: RememberedMatch] = [:]
+        for (number, list) in prints {
+            guard let print = VoicePrint.average(list.map { ($0, 1) }),
+                  let match = voiceMemory.library.bestMatch(for: print, among: .named),
+                  let name = match.voice.name else { continue }
+            result[number] = RememberedMatch(name: name, similarity: match.similarity)
+        }
+        return result
+    }
+
     /// The last derived speakers per meeting, so redrawing a long transcript derives them once.
-    @ObservationIgnored private var derivedSpeakers: [String: (lines: [TranscriptLine], invitees: [Invitee], speakers: [MeetingSpeaker])] = [:]
+    @ObservationIgnored private var derivedSpeakers: [String: (lines: [TranscriptLine], invitees: [Invitee], revision: Int, speakers: [MeetingSpeaker])] = [:]
 
     func confirmSpeaker(_ speakerID: String, meetingID: String) {
         let current = speakers(meetingID: meetingID)
         guard let name = current.first(where: { $0.id == speakerID })?.name else { return }
+        remember(speakerID, as: name, meetingID: meetingID, among: current)
         apply(SpeakerEdits.confirm(speakerID, in: current), from: speakerID, name: name, meetingID: meetingID)
     }
 
     func nameSpeaker(_ speakerID: String, as name: String, meetingID: String) {
         let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        remember(speakerID, as: name, meetingID: meetingID, among: speakers(meetingID: meetingID))
         apply(SpeakerEdits.name(speakerID, as: name, in: speakers(meetingID: meetingID)),
               from: speakerID, name: name, meetingID: meetingID)
+    }
+
+    /// A name the user set or confirmed goes to the voice memory; "You" never does.
+    private func remember(_ speakerID: String, as name: String, meetingID: String, among speakers: [MeetingSpeaker]) {
+        guard !name.isEmpty, let speaker = speakers.first(where: { $0.id == speakerID }), !speaker.isMe else { return }
+        voiceMemory.userNamedVoice(meetingID: meetingID, voiceID: speakerID, name: name)
     }
 
     func mergeSpeaker(_ speakerID: String, into other: String, meetingID: String) {
@@ -408,15 +444,8 @@ final class AppModel {
         meetings.saveSpeakers(meetingID: meetingID, speakers: result.speakers, lines: result.lines)
     }
 
-    /// Stores an edit's speakers; when the edited speaker was merged into one that already had the name, its lines follow.
     private func apply(_ edited: [MeetingSpeaker], from speakerID: String, name: String, meetingID: String) {
-        guard let record = meetings.records.first(where: { $0.id == meetingID }) else { return }
-        var lines = record.lines
-        if !edited.contains(where: { $0.id == speakerID }),
-           let target = edited.first(where: { !$0.isMe && $0.name?.lowercased() == name.lowercased() }) {
-            for i in lines.indices where lines[i].speakerID == speakerID { lines[i].speakerID = target.id }
-        }
-        meetings.saveSpeakers(meetingID: meetingID, speakers: edited, lines: lines)
+        meetings.applySpeakerEdit(edited, from: speakerID, name: name, meetingID: meetingID)
     }
 
     func openSettings() {

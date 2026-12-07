@@ -29,6 +29,8 @@ enum Pref {
     static let controlOpenMeetings = "controlOpenMeetings"
     static let tellVoicesApart = "tellVoicesApart"
     static let checkWhoSpoke = "checkWhoSpoke"
+    static let rememberNamedVoices = "rememberNamedVoices"
+    static let rememberUnknownVoices = "rememberUnknownVoices"
 
     /// How links for `service` open: "native", "default", or a browser's bundle ID.
     static func openKey(_ service: MeetingService) -> String { "open.\(service.rawValue)" }
@@ -60,6 +62,9 @@ enum Pref {
         /// On, but nothing runs until a voice model is present.
         static let tellVoicesApart = true
         static let checkWhoSpoke = CheckWhoSpoke.onlyWhenUnsure
+        /// Remembering a voice needs the user's say-so first.
+        static let rememberNamedVoices = false
+        static let rememberUnknownVoices = false
     }
 
     /// Choices offered in Preferences.
@@ -89,6 +94,8 @@ enum Pref {
             controlOpenMeetings: Default.controlOpenMeetings,
             tellVoicesApart: Default.tellVoicesApart,
             checkWhoSpoke: Default.checkWhoSpoke.rawValue,
+            rememberNamedVoices: Default.rememberNamedVoices,
+            rememberUnknownVoices: Default.rememberUnknownVoices,
         ]
         for service in MeetingService.allCases {
             values[openKey(service)] = OpenTarget.defaultValue(for: service)
@@ -151,6 +158,21 @@ enum Pref {
     /// Days shown in the dropdown, never fewer than one.
     static var days: Int { max(1, defaults.integer(forKey: rangeDays)) }
     static var uses24Hour: Bool { defaults.bool(forKey: use24Hour) }
+}
+
+/// The preferences the voice memory reads and writes, over `Pref.defaults`.
+final class Preferences {
+    init() {}
+
+    var rememberNamedVoices: Bool {
+        get { Pref.defaults.bool(forKey: Pref.rememberNamedVoices) }
+        set { Pref.defaults.set(newValue, forKey: Pref.rememberNamedVoices) }
+    }
+
+    var rememberUnknownVoices: Bool {
+        get { Pref.defaults.bool(forKey: Pref.rememberUnknownVoices) }
+        set { Pref.defaults.set(newValue, forKey: Pref.rememberUnknownVoices) }
+    }
 }
 
 extension OpenTarget {
