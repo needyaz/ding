@@ -17,7 +17,12 @@ enum ControlHelper {
 struct AssistantsTab: View {
     @AppStorage(Pref.controlReadSchedule) private var readSchedule = Pref.Default.controlReadSchedule
     @AppStorage(Pref.controlOpenMeetings) private var openMeetings = Pref.Default.controlOpenMeetings
+    @AppStorage(Pref.controlReadRecordings) private var readRecordings = Pref.Default.controlReadRecordings
     @State private var copied: String?
+
+    static let recordingsTitle = "Let AI assistants read my recorded meetings"
+    static let recordingsCaption = "An assistant can list your recorded meetings and read their details and transcripts, including who was invited and who said what."
+    static let allowFooter = "Assistants never see notes, locations or meeting links, and can't change your calendar. They see attendees and transcripts only of recorded meetings, and only if you allow it."
 
     let helperPath: String?
     let copy: (String) -> Void
@@ -50,10 +55,17 @@ struct AssistantsTab: View {
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 }
+                Toggle(isOn: $readRecordings) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(Self.recordingsTitle)
+                        Text(Self.recordingsCaption)
+                            .font(.caption).foregroundStyle(.secondary)
+                    }
+                }
             } header: {
                 Text("Allow")
             } footer: {
-                Text("Assistants never see notes, attendees, locations or meeting links, and can't change your calendar.")
+                Text(Self.allowFooter)
             }
 
             Section {

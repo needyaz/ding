@@ -14,6 +14,13 @@ final class ControlService {
         var permissions: () -> ControlPermissions
         var join: (DingEvent) -> Void
         var calendar: () -> Calendar = { .current }
+        /// Every stored meeting with its speakers; read only for the recorded-meeting tools.
+        var recordings: () -> [RecordedMeeting] = { [] }
+    }
+
+    private struct RecordingSource: RecordedMeetingSource {
+        let read: () -> [RecordedMeeting]
+        func recordedMeetings() -> [RecordedMeeting] { read() }
     }
 
     /// An assistant that has been talked into it could open meeting after meeting. A person asks for one at a time.
@@ -49,6 +56,10 @@ final class ControlService {
             guard permissions.canReadSchedule else { throw ControlFailure.scheduleAccessOff }
         case .openMeeting:
             guard permissions.canOpenMeetings else { throw ControlFailure.openingOff }
+        case .listRecordedMeetings, .getRecordedMeeting:
+            // Stored meetings don't depend on calendar access.
+            guard permissions.canReadRecordings else { throw ControlFailure.recordingsAccessOff }
+            return
         }
         guard environment.access() == .granted else { throw ControlFailure.noCalendarAccess }
     }
@@ -58,8 +69,28 @@ final class ControlService {
     private func run(_ method: ControlMethod, params: [String: JSONValue]) throws -> JSONValue {
         let now = environment.now()
         let calendar = environment.calendar()
-        let events = environment.events()
+        let source = RecordingSource(read: environment.recordings)
 
+        switch method {
+        case .listRecordedMeetings:
+            let from = try Self.string(params["from"], named: "from")
+            let to = try Self.string(params["to"], named: "to")
+            let limit = try Self.integer(params["limit"], named: "limit")
+            return try Self.json(RecordedMeetingAPI.list(source, from: from, to: to, limit: limit, timeZone: calendar.timeZone))
+
+        case .getRecordedMeeting:
+            guard let id = try Self.string(params["id"], named: "id") else {
+                throw ControlFailure.invalidArgument("id must be a non-empty string.")
+            }
+            return try Self.json(RecordedMeetingAPI.detail(source, id: id, timeZone: calendar.timeZone))
+
+        default:
+            return try runSchedule(method, params: params, now: now, calendar: calendar, events: environment.events())
+        }
+    }
+
+    private func runSchedule(_ method: ControlMethod, params: [String: JSONValue], now: Date, calendar: Calendar,
+                             events: [DingEvent]) throws -> JSONValue {
         switch method {
         case .getNextMeeting:
             let next = ControlAPI.nextMeeting(events, now: now, timeZone: calendar.timeZone)
@@ -84,6 +115,9 @@ final class ControlService {
                 result["meeting"] = try Self.json(ControlAPI.summary(of: target, now: now, timeZone: calendar.timeZone))
             }
             return .object(result)
+
+        case .listRecordedMeetings, .getRecordedMeeting:
+            return .null  // answered by `run`
         }
     }
 

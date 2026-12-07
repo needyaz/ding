@@ -112,8 +112,8 @@ final class ToolListTests: MCPTestCase {
         return try XCTUnwrap((reply?["result"] as? [String: Any])?["tools"] as? [[String: Any]])
     }
 
-    func testTheThreeToolsAreListed() throws {
-        XCTAssertEqual(try tools().compactMap { $0["name"] as? String }, ["get_next_meeting", "list_meetings", "open_meeting"])
+    func testTheFiveToolsAreListed() throws {
+        XCTAssertEqual(try tools().compactMap { $0["name"] as? String }, ["get_next_meeting", "list_meetings", "open_meeting", "list_recorded_meetings", "get_recorded_meeting"])
     }
 
     func testEveryToolHasADescriptionATitleAndAnObjectSchema() throws {
@@ -123,7 +123,11 @@ final class ToolListTests: MCPTestCase {
             let schema = try XCTUnwrap(tool["inputSchema"] as? [String: Any])
             XCTAssertEqual(schema["type"] as? String, "object")
             XCTAssertEqual(schema["additionalProperties"] as? Bool, false)
-            XCTAssertNil(schema["required"], "every argument is optional")
+            if tool["name"] as? String == "get_recorded_meeting" {
+                XCTAssertEqual(schema["required"] as? [String], ["id"])
+            } else {
+                XCTAssertNil(schema["required"], "every argument is optional")
+            }
         }
     }
 
