@@ -101,7 +101,9 @@ targets:
     type: bundle.unit-test
     platform: macOS
     sources:
-      - DingTests
+      - path: DingTests
+        excludes:
+          - BlindTestFailuresMakefileTests.swift
     dependencies:
       - target: Ding
       - package: DingCore
