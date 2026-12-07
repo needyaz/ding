@@ -42,6 +42,25 @@ final class VoiceNamingRulesTests: DingCoreTestCase {
                              [sam, riley]), ["Riley Okafor?", "Sam Lee?"])
     }
 
+    func testOrdinaryWordsAfterIntroductionPhrasesGiveNoName() {
+        for no in ["It's raining", "This is huge", "I'm sad", "I'm hungry", "it's cold and wet", "This is amazing",
+                   "I'm running late", "it's happiness", "this is so boring", "I'm exhausted", "This is dangerous",
+                   "it's creative", "This is readable", "it's reddish", "This is fantastic", "It's sunny",
+                   "I'm home", "This is fun", "This is terrible"] {
+            XCTAssertNil(SelfIntroduction.name(in: no), no)
+        }
+        for yes in ["This is Sam", "this is sam", "this is riley", "I'm Zed"] {
+            XCTAssertNotNil(SelfIntroduction.name(in: yes), yes)
+        }
+        XCTAssertEqual(SelfIntroduction.name(in: "I'm Zed"), "Zed")
+        let labels = VoiceNaming.label(
+            evidence: [VoiceEvidence(voice: 1, lines: ["I'm sad"]), VoiceEvidence(voice: 2, lines: ["This is Sam"])],
+            candidates: [sam, riley])
+        XCTAssertEqual(labels.map(\.text), ["Riley Okafor?", "Sam Lee?"])
+        XCTAssertEqual(labels.map(\.source), [.lastOneLeft, .introduced])
+        XCTAssertEqual(texts([VoiceEvidence(voice: 1, lines: ["It's raining", "This is huge"])]), ["Speaker 1"])
+    }
+
     func testLowerCaseIntroductionCounts() {
         XCTAssertEqual(SelfIntroduction.name(in: "this is riley"), "riley")
         XCTAssertEqual(SelfIntroduction.name(in: "i'm riley"), "riley")

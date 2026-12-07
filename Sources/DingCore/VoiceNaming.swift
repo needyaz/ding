@@ -86,7 +86,40 @@ public enum SelfIntroduction {
         "march", "april", "may", "june", "july", "august", "september", "october", "november", "december",
         "morning", "afternoon", "evening", "tonight", "noon", "time", "time's", "time’s", "yeah",
         "working", "interesting", "unmuted", "dropping", "breaking", "gone", "stuck", "live", "online",
+        "sad", "huge", "angry", "mad", "cold", "hot", "warm", "wet", "dry", "dead", "alive", "big", "small", "tiny",
+        "long", "short", "high", "low", "bad", "worse", "worst", "better", "best", "nice", "cool", "awesome",
+        "perfect", "amazing", "crazy", "weird", "strange", "scary", "boring", "funny", "hard", "easy", "simple",
+        "difficult", "real", "possible", "impossible", "important", "serious", "worried", "nervous", "excited",
+        "upset", "annoyed", "hungry", "thirsty", "sick", "ill", "bored", "dark", "bright", "quiet", "loud", "slow",
+        "fast", "early", "close", "far", "near", "open", "closed", "available", "around", "away", "inside", "outside",
+        "above", "below", "under", "between", "through", "during", "after", "before", "since", "until", "while",
+        "because", "though", "although", "once", "always", "never", "sometimes", "often", "usually", "maybe",
+        "perhaps", "probably", "actually", "basically", "honestly", "totally", "pretty", "quite", "rather", "kind",
+        "sort", "bit", "lot", "mess", "sweet", "lovely", "beautiful", "ugly", "gorgeous", "massive", "enormous",
+        "stupid", "silly", "dumb", "smart", "clever", "soft", "loose", "tight", "empty", "full", "broken",
+        "separate", "different", "similar", "expensive", "cheap", "fed", "drunk", "awake", "asleep", "sleepy", "calm",
+        "proud", "scared", "afraid", "lonely", "jealous", "curious", "eager", "keen", "fond", "everything",
+        "anything", "something", "stuff", "its", "mine", "yours", "ours", "theirs", "which", "who", "when", "where",
+        "why", "some", "any", "every", "each", "other", "another", "such", "own", "much", "many", "few", "more",
+        "less", "most", "least", "only", "even", "ever", "yet", "then", "than", "as", "by", "from", "into", "onto",
+        "without", "within", "against", "toward", "towards", "again",
+        "fun", "home", "wild", "tough", "awful", "fantastic", "sunny", "windy", "cloudy", "foggy", "alone", "crap",
+        "dizzy", "grumpy", "swamped", "slammed", "lunch", "coffee", "sleep", "work",
     ]
+
+    /// Endings that mark an ordinary word, with the shortest length that still leaves short names alone:
+    /// "raining", "happiness", "exhausted", "dangerous", "creative", "readable", "reddish".
+    private static let ordinarySuffixes: [(suffix: String, minLength: Int)] = [
+        ("ing", 5), ("ness", 5), ("less", 5), ("ful", 5), ("ed", 8), ("ous", 6), ("ive", 6),
+        ("able", 6), ("ible", 6), ("ish", 6),
+    ]
+
+    /// An ordinary word: listed, or ending in one of `ordinarySuffixes`.
+    private static func isOrdinary(_ word: String) -> Bool {
+        let lower = word.lowercased()
+        if ordinaryWords.contains(lower) { return true }
+        return ordinarySuffixes.contains { lower.count >= $0.minLength && lower.hasSuffix($0.suffix) }
+    }
 
     private static let prefixes = ["this is ", "it's ", "it’s ", "i'm ", "i’m ", "i am ", "my name is "]
 
@@ -109,7 +142,7 @@ public enum SelfIntroduction {
         guard (1...2).contains(words.count) else { return nil }
         for word in words {
             guard word.allSatisfy({ $0.isLetter || $0 == "-" || $0 == "'" || $0 == "’" }),
-                  !ordinaryWords.contains(word.lowercased()) else { return nil }
+                  !isOrdinary(word) else { return nil }
         }
         return words.joined(separator: " ")
     }

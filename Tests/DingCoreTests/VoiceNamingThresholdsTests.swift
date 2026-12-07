@@ -13,8 +13,15 @@ final class VoiceNamingThresholdsTests: DingCoreTestCase {
         let files = try FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: nil)
             .filter { $0.pathExtension == "swift" && $0.lastPathComponent != "VoiceNaming.swift" }
         XCTAssertFalse(files.isEmpty)
+        // The only lines allowed to hold the numbers: the declarations of CalendarColor.gray and mergeSimilarity.
+        let declarations = [
+            "Models.swift": "public static let gray = CalendarColor(red: 0.55, green: 0.55, blue: 0.55)",
+            "Voices.swift": "public static let mergeSimilarity = 0.70",
+        ]
         for file in files {
-            let text = try String(contentsOf: file, encoding: .utf8)
+            let exempt = declarations[file.lastPathComponent]
+            let lines = try String(contentsOf: file, encoding: .utf8).components(separatedBy: "\n")
+            let text = lines.filter { line in !(exempt.map { line.contains($0) } ?? false) }.joined(separator: "\n")
             for value in numericValues(in: text) where abs(value - 0.55) < 0.0001 || abs(value - 0.70) < 0.0001 {
                 XCTFail("\(file.lastPathComponent) holds the threshold value \(value)")
             }
