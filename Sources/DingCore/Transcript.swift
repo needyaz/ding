@@ -125,6 +125,18 @@ public enum TranscriptFormat {
     }
 }
 
+public struct TranscriptDisplayLine: Equatable, Sendable {
+    public var clock: String
+    public var speaker: MeetingSpeaker
+    public var text: String
+
+    public init(clock: String, speaker: MeetingSpeaker, text: String) {
+        self.clock = clock
+        self.speaker = speaker
+        self.text = text
+    }
+}
+
 public struct MeetingsWindowContent: Equatable, Sendable {
     public struct Row: Equatable, Sendable, Identifiable {
         public var id: String
@@ -145,9 +157,13 @@ public struct MeetingsWindowContent: Equatable, Sendable {
     public var rows: [Row]
     public var emptyListText: String?
     public var transcriptRows: [String]
+    /// Per transcript line: the start time, who spoke and the text, for drawing the speaker apart.
+    public var transcriptLines: [TranscriptDisplayLine]
     public var detailText: String?
 
-    public init(rows: [Row], emptyListText: String?, transcriptRows: [String], detailText: String?) {
+    public init(rows: [Row], emptyListText: String?, transcriptRows: [String], detailText: String?,
+                transcriptLines: [TranscriptDisplayLine] = []) {
+        self.transcriptLines = transcriptLines
         self.rows = rows
         self.emptyListText = emptyListText
         self.transcriptRows = transcriptRows
@@ -165,6 +181,12 @@ public struct MeetingsWindowContent: Equatable, Sendable {
             transcriptRows: [], detailText: "Select a meeting.")
         guard let selected = meetings.first(where: { $0.id == selectedID }) else { return content }
         content.transcriptRows = selected.lines.map(TranscriptFormat.row)
+        let labels = MeetingVoiceLabels.make(
+            lines: selected.lines.map { ($0.track.rawValue, $0.speakerNumber, $0.text) },
+            candidates: selected.invitees.filter { $0.response != .declined })
+        content.transcriptLines = zip(selected.lines, labels.speakers).map {
+            TranscriptDisplayLine(clock: TranscriptFormat.clock(ms: $0.startMs), speaker: $1, text: $0.text)
+        }
         if let note = selected.speechNote {
             content.detailText = TranscriptFormat.speechMessage(note)
         } else if selected.lines.isEmpty {

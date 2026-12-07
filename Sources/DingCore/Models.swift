@@ -52,7 +52,7 @@ public struct CalendarColor: Equatable, Hashable, Sendable {
         self.blue = blue
     }
 
-    public static let gray = CalendarColor(red: 0.55, green: 0.55, blue: 0.55)
+    public static let gray = CalendarColor(red: 11 / 20, green: 11 / 20, blue: 11 / 20)
 }
 
 /// How the user has answered an invitation. Anything but `.accepted` is "unconfirmed": shown dimmed, hidden by the
