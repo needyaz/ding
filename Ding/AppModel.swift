@@ -44,8 +44,14 @@ final class AppModel {
     @ObservationIgnored var presentSettings: () -> Void = { SettingsWindowController.shared.show() }
 
     let recorder: MeetingRecorder
+    let meetings: MeetingsModel
+    /// The recording's transcript is saved at most this often while it grows.
+    private static let saveInterval: TimeInterval = 1
+    @ObservationIgnored private var lastSave = Date.distantPast
+    @ObservationIgnored private var saveTask: Task<Void, Never>?
 
-    init(calendar: CalendarSource? = nil, notifier: NotificationScheduling? = nil, recorder: MeetingRecorder? = nil) {
+    init(calendar: CalendarSource? = nil, notifier: NotificationScheduling? = nil, recorder: MeetingRecorder? = nil,
+         meetings: MeetingsModel? = nil, speech: SpeechTranscribing? = nil) {
         let version = ProcessInfo.processInfo.operatingSystemVersion
         #if arch(arm64)
         let appleSilicon = true
@@ -54,11 +60,58 @@ final class AppModel {
         #endif
         self.recorder = recorder ?? MeetingRecorder(
             launcher: HelperLauncher(), root: MeetingRecorder.defaultRoot(),
-            availability: RecorderAvailability.check(osVersion: version, isAppleSilicon: appleSilicon))
+            availability: RecorderAvailability.check(osVersion: version, isAppleSilicon: appleSilicon),
+            speech: speech ?? (LaunchEnvironment.isUnderTests ? nil : AppleSpeechTranscriber()))
+        self.meetings = meetings ?? MeetingsModel(store: MeetingStore(root: MeetingRecorder.defaultRoot()))
         self.calendar = calendar ?? CalendarStore()
         self.scheduler = Scheduler(notifier: notifier ?? UserNotificationScheduler())
         let alerts = AlertController()
         self.presentAlert = { alerts.show($0, mode: $1) }
+        self.recorder.onFinished = { [weak self] in self?.recordingFinished($0) }
+        // A transcript still growing at launch was cut off by a crash or force-quit: it is over.
+        for var record in self.meetings.records where !record.isFinal {
+            record.isFinal = true
+            self.meetings.upsert(record)
+        }
+        watchRecording()
+    }
+
+    // MARK: Transcript saving
+
+    private func watchRecording() {
+        withObservationTracking { _ = recorder.current } onChange: { [weak self] in
+            Task { @MainActor in
+                self?.recordingChanged()
+                self?.watchRecording()
+            }
+        }
+    }
+
+    /// Saves the growing transcript, at most once per `saveInterval`; the last change waits its turn.
+    private func recordingChanged() {
+        guard let record = recorder.current, !record.isFinal else { return }
+        meetings.upsert(record, persist: false)
+        let wait = Self.saveInterval - Date().timeIntervalSince(lastSave)
+        if wait <= 0 {
+            saveTask?.cancel()
+            saveTask = nil
+            lastSave = Date()
+            meetings.upsert(record)
+        } else if saveTask == nil {
+            saveTask = Task { [weak self] in
+                try? await Task.sleep(for: .seconds(wait))
+                guard !Task.isCancelled, let self else { return }
+                saveTask = nil
+                lastSave = Date()
+                if let latest = recorder.current, !latest.isFinal { meetings.upsert(latest) }
+            }
+        }
+    }
+
+    private func recordingFinished(_ record: MeetingRecord) {
+        saveTask?.cancel()
+        saveTask = nil
+        meetings.upsert(record)
     }
 
     // MARK: Derived state

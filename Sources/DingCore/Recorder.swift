@@ -1,6 +1,6 @@
 import Foundation
 
-public enum RecorderTrack: String, Equatable, Sendable { case me, them }
+public enum RecorderTrack: String, Equatable, Sendable, Codable { case me, them }
 
 public enum RecorderWarning: Equatable, Hashable, Sendable {
     case noSystemAudio, deviceChanged, noMic, micGone
@@ -22,8 +22,20 @@ public enum RecorderFrame: Equatable, Sendable {
 public struct RecorderFrameParser {
     private var buffer = Data()
     private var skip = 0
+    private var pending: (track: RecorderTrack, startMs: Int)?
+    private var payload = Data()
+    private var chunks: [PcmChunk] = []
+
+    /// The rate of the samples after a `pcm` line (see the protocol comment in `yogurt-audio`).
+    public static let sampleRate: Double = 16000
 
     public init() {}
+
+    /// Returns and clears the sample payloads of the `pcm` frames fed so far.
+    public mutating func takeChunks() -> [PcmChunk] {
+        defer { chunks = [] }
+        return chunks
+    }
 
     public mutating func feed(_ data: Data) -> [RecorderFrame] {
         buffer.append(data)
@@ -31,18 +43,32 @@ public struct RecorderFrameParser {
         while true {
             if skip > 0 {
                 let n = min(skip, buffer.count)
+                if pending != nil { payload.append(buffer.prefix(n)) }
                 buffer.removeFirst(n)
                 skip -= n
                 if skip > 0 { break }
+                finishPayload()
             }
             guard let newline = buffer.firstIndex(of: 0x0A) else { break }
             let line = Data(buffer[buffer.startIndex..<newline])
             buffer.removeSubrange(buffer.startIndex...newline)
-            let (frame, payload) = Self.parse(line)
-            skip = payload
+            let (frame, size) = Self.parse(line)
+            skip = size
+            if case .pcm(let track, let ms, _) = frame, size > 0 { pending = (track, ms) }
             frames.append(frame)
         }
         return frames
+    }
+
+    private mutating func finishPayload() {
+        guard let pending else { return }
+        self.pending = nil
+        let bytes = [UInt8](payload)
+        payload = Data()
+        let samples = stride(from: 0, to: bytes.count - 3, by: 4).map { i in
+            Float(bitPattern: UInt32(bytes[i]) | UInt32(bytes[i + 1]) << 8 | UInt32(bytes[i + 2]) << 16 | UInt32(bytes[i + 3]) << 24)
+        }
+        chunks.append(PcmChunk(track: pending.track, startMs: pending.startMs, samples: samples))
     }
 
     private static func parse(_ line: Data) -> (RecorderFrame, Int) {

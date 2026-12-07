@@ -49,6 +49,7 @@ struct MenuContentView: View {
                     record: { model.startRecording() },
                     stop: { model.stopRecording() })
             }
+            MeetingsButton()
             Divider()
             if model.groups.isEmpty { emptyState } else { eventList }
         }

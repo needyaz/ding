@@ -18,6 +18,10 @@ struct DingApp: App {
             set: { model.isMenuPresented = $0 }
         ))
         .menuBarExtraStyle(.window)
+
+        Window("Meetings", id: "meetings") {
+            MeetingsView(model: model)
+        }
     }
 }
 

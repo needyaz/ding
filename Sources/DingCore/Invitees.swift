@@ -1,10 +1,10 @@
 import Foundation
 
-public enum InviteeResponse: String, Equatable, Hashable, Sendable {
+public enum InviteeResponse: String, Equatable, Hashable, Sendable, Codable {
     case accepted, declined, tentative, pending, unknown
 }
 
-public struct Invitee: Equatable, Hashable, Sendable, Identifiable {
+public struct Invitee: Equatable, Hashable, Sendable, Identifiable, Codable {
     /// For display, never empty.
     public var name: String
     /// Lower case, without "mailto:"; nil when the invite gave none.

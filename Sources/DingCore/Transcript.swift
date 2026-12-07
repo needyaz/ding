@@ -1,0 +1,164 @@
+import Foundation
+
+public struct TranscriptLine: Equatable, Hashable, Sendable, Codable, Identifiable {
+    public var startMs: Int
+    public var endMs: Int
+    public var track: RecorderTrack
+    /// Never empty or only spaces.
+    public var text: String
+    public var id: String { "\(track.rawValue)-\(startMs)" }
+
+    public init(startMs: Int, endMs: Int, track: RecorderTrack, text: String) {
+        self.startMs = startMs
+        self.endMs = endMs
+        self.track = track
+        self.text = text
+    }
+
+}
+
+public enum SpeechProblem: String, Equatable, Sendable, Codable { case unavailable, notAuthorized }
+
+public struct PcmChunk: Equatable, Sendable {
+    public var track: RecorderTrack
+    public var startMs: Int
+    public var samples: [Float]
+
+    public init(track: RecorderTrack, startMs: Int, samples: [Float]) {
+        self.track = track
+        self.startMs = startMs
+        self.samples = samples
+    }
+}
+
+/// One recorded meeting with its transcript, as kept on this Mac.
+public struct MeetingRecord: Equatable, Sendable, Codable, Identifiable {
+    public var id: String
+    public var eventID: String
+    public var title: String
+    public var start: Date
+    public var end: Date
+    public var invitees: [Invitee]
+    public var calendarTitle: String?
+    public var service: String?
+    public var lines: [TranscriptLine]
+    public var isFinal: Bool
+    public var speechNote: SpeechProblem?
+
+    public init(id: String, eventID: String, title: String, start: Date, end: Date, invitees: [Invitee] = [],
+                calendarTitle: String? = nil, service: String? = nil, lines: [TranscriptLine] = [],
+                isFinal: Bool = false, speechNote: SpeechProblem? = nil) {
+        self.id = id
+        self.eventID = eventID
+        self.title = title
+        self.start = start
+        self.end = end
+        self.invitees = invitees
+        self.calendarTitle = calendarTitle
+        self.service = service
+        self.lines = lines
+        self.isFinal = isFinal
+        self.speechNote = speechNote
+    }
+
+    /// From the last line's end, or `end - start` when there are no lines; never negative.
+    public var durationSeconds: Int {
+        if let last = lines.last { return max(0, last.endMs / 1000) }
+        return max(0, Int(end.timeIntervalSince(start)))
+    }
+}
+
+public enum TranscriptFormat {
+    /// Whole seconds as m:ss, or h:mm:ss from an hour; negative counts as 0.
+    public static func clock(ms: Int) -> String {
+        let total = max(0, ms) / 1000
+        let (h, m, s) = (total / 3600, total / 60 % 60, total % 60)
+        return h > 0 ? String(format: "%d:%02d:%02d", h, m, s) : String(format: "%d:%02d", m, s)
+    }
+
+    public static func row(_ line: TranscriptLine) -> String {
+        "\(clock(ms: line.startMs)) \(line.track == .me ? "You" : "Others"): \(line.text)"
+    }
+
+    public static func listTitle(_ m: MeetingRecord) -> String {
+        m.title.isEmpty ? "Meeting" : m.title
+    }
+
+    public static func length(_ m: MeetingRecord) -> String {
+        clock(ms: m.durationSeconds * 1000)
+    }
+
+    public static func speechMessage(_ p: SpeechProblem) -> String {
+        switch p {
+        case .unavailable: "Speech recognition is not available, so there is no transcript. The audio was deleted."
+        case .notAuthorized: "No transcript: allow Ding to use speech recognition in System Settings. The audio was deleted."
+        }
+    }
+
+    /// The existing lines plus the new ones, a new line replacing an existing one with the same id, sorted by
+    /// start with the microphone first on a tie. Lines with no text are dropped.
+    public static func merge(_ lines: [TranscriptLine], adding: [TranscriptLine]) -> [TranscriptLine] {
+        var byID: [String: TranscriptLine] = [:]
+        for line in lines + adding { byID[line.id] = line }
+        return byID.values
+            .filter { !$0.text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty }
+            .sorted { a, b in
+                if a.startMs != b.startMs { return a.startMs < b.startMs }
+                if a.track != b.track { return a.track == .me }
+                return false
+            }
+    }
+}
+
+public struct MeetingsWindowContent: Equatable, Sendable {
+    public struct Row: Equatable, Sendable, Identifiable {
+        public var id: String
+        public var title: String
+        public var dateLine: String
+        public var length: String
+        public var isRecording: Bool
+
+        public init(id: String, title: String, dateLine: String, length: String, isRecording: Bool) {
+            self.id = id
+            self.title = title
+            self.dateLine = dateLine
+            self.length = length
+            self.isRecording = isRecording
+        }
+    }
+
+    public var rows: [Row]
+    public var emptyListText: String?
+    public var transcriptRows: [String]
+    public var detailText: String?
+
+    public init(rows: [Row], emptyListText: String?, transcriptRows: [String], detailText: String?) {
+        self.rows = rows
+        self.emptyListText = emptyListText
+        self.transcriptRows = transcriptRows
+        self.detailText = detailText
+    }
+
+    public static func make(meetings: [MeetingRecord], recordingID: String? = nil, selectedID: String? = nil,
+                            dateFormatter: (Date) -> String = { $0.formatted(date: .abbreviated, time: .shortened) }) -> MeetingsWindowContent {
+        let rows = meetings.sorted { $0.start > $1.start }.map {
+            Row(id: $0.id, title: TranscriptFormat.listTitle($0), dateLine: dateFormatter($0.start),
+                length: TranscriptFormat.length($0), isRecording: $0.id == recordingID)
+        }
+        var content = MeetingsWindowContent(
+            rows: rows, emptyListText: meetings.isEmpty ? "No recorded meetings yet." : nil,
+            transcriptRows: [], detailText: "Select a meeting.")
+        guard let selected = meetings.first(where: { $0.id == selectedID }) else { return content }
+        content.transcriptRows = selected.lines.map(TranscriptFormat.row)
+        if let note = selected.speechNote {
+            content.detailText = TranscriptFormat.speechMessage(note)
+        } else if selected.lines.isEmpty {
+            content.detailText = selected.isFinal
+                ? "No speech was recognised, so there is no transcript. The audio was deleted."
+                : "No transcript lines yet."
+        } else {
+            content.detailText = nil
+        }
+        return content
+    }
+}
