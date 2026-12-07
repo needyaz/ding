@@ -10,18 +10,31 @@ public struct TranscriptLine: Equatable, Hashable, Sendable, Codable, Identifiab
     public var speakerNumber: Int?
     /// The voice prints of the line's windows, kept for telling voices apart; no audio.
     public var prints: [VoicePrint]?
+    /// Set by a merge or split; otherwise the voice follows the track and `speakerNumber`.
+    public var explicitSpeakerID: String?
     public var id: String { "\(track.rawValue)-\(startMs)" }
 
+    /// Which speaker said it: "me" for the microphone, else the voice number (1 when unknown) unless set.
+    public var speakerID: String {
+        get { explicitSpeakerID ?? (track == .me ? "me" : String(speakerNumber ?? 1)) }
+        set { explicitSpeakerID = newValue }
+    }
+
     public init(startMs: Int, endMs: Int, track: RecorderTrack, text: String,
-                speakerNumber: Int? = nil, prints: [VoicePrint]? = nil) {
+                speakerNumber: Int? = nil, prints: [VoicePrint]? = nil, speakerID: String? = nil) {
         self.startMs = startMs
         self.endMs = endMs
         self.track = track
         self.text = text
         self.speakerNumber = speakerNumber
         self.prints = prints
+        self.explicitSpeakerID = speakerID
     }
 
+    private enum CodingKeys: String, CodingKey {
+        case startMs, endMs, track, text, speakerNumber, prints
+        case explicitSpeakerID = "speakerID"
+    }
 }
 
 public enum SpeechProblem: String, Equatable, Sendable, Codable { case unavailable, notAuthorized }
@@ -51,10 +64,12 @@ public struct MeetingRecord: Equatable, Sendable, Codable, Identifiable {
     public var lines: [TranscriptLine]
     public var isFinal: Bool
     public var speechNote: SpeechProblem?
+    /// Who spoke, as stored; nil until the meeting's speakers are first stored.
+    public var speakers: [MeetingSpeaker]?
 
     public init(id: String, eventID: String, title: String, start: Date, end: Date, invitees: [Invitee] = [],
                 calendarTitle: String? = nil, service: String? = nil, lines: [TranscriptLine] = [],
-                isFinal: Bool = false, speechNote: SpeechProblem? = nil) {
+                isFinal: Bool = false, speechNote: SpeechProblem? = nil, speakers: [MeetingSpeaker]? = nil) {
         self.id = id
         self.eventID = eventID
         self.title = title
@@ -66,6 +81,7 @@ public struct MeetingRecord: Equatable, Sendable, Codable, Identifiable {
         self.lines = lines
         self.isFinal = isFinal
         self.speechNote = speechNote
+        self.speakers = speakers
     }
 
     /// From the last line's end, or `end - start` when there are no lines; never negative.
@@ -183,8 +199,9 @@ public struct MeetingsWindowContent: Equatable, Sendable {
         let labels = MeetingVoiceLabels.make(
             lines: selected.lines.map { ($0.track.rawValue, $0.speakerNumber, $0.text) },
             candidates: selected.invitees.filter { $0.response != .declined })
-        content.transcriptLines = zip(selected.lines, labels.speakers).map {
-            TranscriptDisplayLine(clock: TranscriptFormat.clock(ms: $0.startMs), speaker: $1, text: $0.text)
+        content.transcriptLines = zip(selected.lines, labels.speakers).map { line, derived in
+            let stored = selected.speakers?.first { $0.id == line.speakerID }
+            return TranscriptDisplayLine(clock: TranscriptFormat.clock(ms: line.startMs), speaker: stored ?? derived, text: line.text)
         }
         content.transcriptRows = content.transcriptLines.map { "\($0.clock) \($0.speaker.text): \($0.text)" }
         if let note = selected.speechNote {

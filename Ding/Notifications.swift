@@ -108,10 +108,26 @@ final class UserNotificationScheduler: NSObject, NotificationScheduling, UNUserN
         _ center: UNUserNotificationCenter,
         didReceive response: UNNotificationResponse
     ) async {
+        let info = response.notification.request.content.userInfo
+        if let id = CheckNotifier.meetingID(fromNotificationUserInfo: info) {
+            await MainActor.run { AppModel.shared.openCheck(meetingID: id) }
+            return
+        }
         guard let link = Self.linkToJoin(
             actionIdentifier: response.actionIdentifier,
             userInfo: response.notification.request.content.userInfo
         ) else { return }
         await MainActor.run { LinkOpener.open(link) }
+    }
+}
+
+/// Posts through the system notification center; permission was asked for by the meeting alerts.
+final class UserCheckNotifier: CheckNotifying {
+    func post(meetingID: String, title: String) {
+        let content = UNMutableNotificationContent()
+        content.title = title
+        content.sound = .default
+        content.userInfo = [checkMeetingID: meetingID]
+        UNUserNotificationCenter.current().add(UNNotificationRequest(identifier: "ding.check.\(meetingID)", content: content, trigger: nil))
     }
 }

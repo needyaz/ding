@@ -28,6 +28,7 @@ enum Pref {
     static let controlReadSchedule = "controlReadSchedule"
     static let controlOpenMeetings = "controlOpenMeetings"
     static let tellVoicesApart = "tellVoicesApart"
+    static let checkWhoSpoke = "checkWhoSpoke"
 
     /// How links for `service` open: "native", "default", or a browser's bundle ID.
     static func openKey(_ service: MeetingService) -> String { "open.\(service.rawValue)" }
@@ -58,6 +59,7 @@ enum Pref {
         static let controlOpenMeetings = false
         /// On, but nothing runs until a voice model is present.
         static let tellVoicesApart = true
+        static let checkWhoSpoke = CheckWhoSpoke.onlyWhenUnsure
     }
 
     /// Choices offered in Preferences.
@@ -86,6 +88,7 @@ enum Pref {
             controlReadSchedule: Default.controlReadSchedule,
             controlOpenMeetings: Default.controlOpenMeetings,
             tellVoicesApart: Default.tellVoicesApart,
+            checkWhoSpoke: Default.checkWhoSpoke.rawValue,
         ]
         for service in MeetingService.allCases {
             values[openKey(service)] = OpenTarget.defaultValue(for: service)
@@ -138,6 +141,11 @@ enum Pref {
             canReadSchedule: defaults.bool(forKey: controlReadSchedule),
             canOpenMeetings: defaults.bool(forKey: controlOpenMeetings)
         )
+    }
+
+    static var checkWhoSpokeSetting: CheckWhoSpoke {
+        get { CheckWhoSpoke(rawValue: defaults.string(forKey: checkWhoSpoke) ?? "") ?? Default.checkWhoSpoke }
+        set { defaults.set(newValue.rawValue, forKey: checkWhoSpoke) }
     }
 
     /// Days shown in the dropdown, never fewer than one.

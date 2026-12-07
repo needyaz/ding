@@ -190,15 +190,82 @@ public enum VoiceNaming {
     }
 }
 
-/// What one transcript line shows as its speaker.
-public struct MeetingSpeaker: Equatable, Sendable {
-    public var text: String
-    /// True when `text` ends in the guess "?".
+/// A speaker as shown for one meeting: the voice id the lines carry, the label and how it was decided.
+public struct MeetingSpeaker: Equatable, Sendable, Identifiable, Codable {
+    /// The speakerID the lines carry.
+    public var id: String
+    /// nil for "Speaker n".
+    public var name: String?
+    /// The n of "Speaker n" when there is no name.
+    public var number: Int?
+    /// True for "Name?".
     public var isGuess: Bool
+    /// A name the user set or confirmed.
+    public var isUserSet: Bool
+    /// The microphone track: "You".
+    public var isMe: Bool
 
-    public init(text: String, isGuess: Bool) {
-        self.text = text
+    public init(id: String, name: String?, number: Int?, isGuess: Bool, isUserSet: Bool, isMe: Bool) {
+        self.id = id
+        self.name = name
+        self.number = number
         self.isGuess = isGuess
+        self.isUserSet = isUserSet
+        self.isMe = isMe
+    }
+
+    /// From a shown label: "You", "Speaker n", or a name with its guess "?" taken off.
+    public init(text: String, isGuess: Bool) {
+        var number: Int?
+        var name: String?
+        if text == "You" {
+            self.init(id: "", name: nil, number: nil, isGuess: isGuess, isUserSet: false, isMe: true)
+            return
+        }
+        if text.hasPrefix("Speaker "), let n = Int(text.dropFirst(8)) {
+            number = n
+        } else {
+            name = isGuess && text.hasSuffix("?") ? String(text.dropLast()) : text
+        }
+        self.init(id: "", name: name, number: number, isGuess: isGuess, isUserSet: false, isMe: false)
+    }
+
+    public static func voice(id: String, name: String? = nil, number: Int? = nil, isGuess: Bool = false,
+                             isUserSet: Bool = false, isMe: Bool = false) -> MeetingSpeaker {
+        MeetingSpeaker(id: id, name: name, number: number, isGuess: isGuess, isUserSet: isUserSet, isMe: isMe)
+    }
+
+    /// "You", "Sam", "Sam?" or "Speaker 2".
+    public var label: String {
+        if isMe { return "You" }
+        if let name { return isGuess ? name + "?" : name }
+        return SpeakerLabel.text(forNumber: number ?? 1)
+    }
+
+    public var text: String { label }
+
+    public var needsCheck: Bool { !isMe && (isGuess || name == nil) }
+
+    /// The speakers of a meeting from its lines and invitees by the naming rules, in order of first appearance.
+    public static func derive(lines: [TranscriptLine], invitees: [Invitee]) -> [MeetingSpeaker] {
+        let labels = MeetingVoiceLabels.make(
+            lines: lines.map { ($0.track.rawValue, $0.speakerNumber, $0.text) },
+            candidates: invitees.filter { $0.response != .declined }).labels
+        var seen = Set<String>()
+        var result: [MeetingSpeaker] = []
+        for line in lines where seen.insert(line.speakerID).inserted {
+            if line.track == .me {
+                result.append(.voice(id: line.speakerID, isMe: true))
+                continue
+            }
+            let voice = Int(line.speakerID) ?? 1
+            if let label = labels.first(where: { $0.voice == voice }), let name = label.name {
+                result.append(.voice(id: line.speakerID, name: name, isGuess: label.isGuess, isUserSet: label.source == .userSet))
+            } else {
+                result.append(.voice(id: line.speakerID, number: voice))
+            }
+        }
+        return result
     }
 }
 
