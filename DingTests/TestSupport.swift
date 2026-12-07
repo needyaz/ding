@@ -3,6 +3,7 @@ import DingCore
 @testable import Ding
 
 /// Runs against an isolated defaults suite so tests never touch the user's real settings.
+@MainActor
 class IsolatedDefaultsTestCase: XCTestCase {
     private(set) var suite: UserDefaults!
     private var suiteName = ""
@@ -25,7 +26,8 @@ class IsolatedDefaultsTestCase: XCTestCase {
 extension AppModel {
     /// A model wired to fakes: no EventKit, no notification center.
     static func test(calendar: CalendarSource? = nil, notifier: NotificationScheduling? = nil, recorder: MeetingRecorder? = nil,
-                     speech: SpeechTranscribing? = nil, meetings: MeetingsModel? = nil, voices: MeetingVoices? = nil) -> AppModel {
+                     speech: SpeechTranscribing? = nil, meetings: MeetingsModel? = nil, voices: MeetingVoices? = nil,
+                     checkNotifier: CheckNotifier? = nil) -> AppModel {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("DingTests-\(UUID().uuidString)", isDirectory: true)
         let speech = speech ?? FakeSpeechTranscriber()
         let recorder = recorder ?? MeetingRecorder(launcher: FakeRecorderLauncher(), root: root, speech: speech)
@@ -34,7 +36,10 @@ extension AppModel {
                              meetings: meetings, speech: speech,
                              voices: voices ?? MeetingVoices(embedder: { FakeVoiceEmbedder() }, audio: FakeThemAudio(),
                                                              isEnabled: { Pref.defaults.bool(forKey: Pref.tellVoicesApart) },
-                                                             store: FakeVoiceStore()))
+                                                             store: FakeVoiceStore()),
+                             checkNotifier: checkNotifier ?? CheckNotifier(notifier: FakeCheckNotifier(),
+                                                                           setting: { Pref.checkWhoSpokeSetting }))
+        model.presentMeetings = {}
         model.startsControlServer = false  // the socket belongs to the real app
         return model
     }

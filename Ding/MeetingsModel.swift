@@ -29,7 +29,9 @@ final class MeetingsModel {
                 guard let before = old[m.lines[i].id] else { continue }
                 if m.lines[i].prints == nil { m.lines[i].prints = before.prints }
                 if m.lines[i].speakerNumber == nil { m.lines[i].speakerNumber = before.speakerNumber }
+                if m.lines[i].explicitSpeakerID == nil { m.lines[i].explicitSpeakerID = before.explicitSpeakerID }
             }
+            if m.speakers == nil { m.speakers = records[index].speakers }
         }
         if persist { try? store.save(m) }
         if let index {
@@ -38,6 +40,28 @@ final class MeetingsModel {
             records.append(m)
         }
         records.sort { $0.start > $1.start }
+    }
+
+    /// Keeps the result of a speaker edit in the meeting, in memory and on disk.
+    func saveSpeakers(meetingID: String, speakers: [MeetingSpeaker], lines: [TranscriptLine]) {
+        guard let index = records.firstIndex(where: { $0.id == meetingID }) else { return }
+        records[index].speakers = speakers
+        records[index].lines = lines
+        if !store.saveSpeakers(meetingID: meetingID, speakers: speakers, lines: lines) {
+            try? store.save(records[index])
+        }
+    }
+
+    /// The distinct names of user-set speakers across the meetings, most recent first; read from memory, not disk.
+    func knownNames() -> [String] {
+        var seen = Set<String>()
+        var names: [String] = []
+        for m in records {
+            for name in (m.speakers ?? []).filter(\.isUserSet).compactMap(\.name) where seen.insert(name.lowercased()).inserted {
+                names.append(name)
+            }
+        }
+        return names
     }
 
     func content(recordingID: String? = nil,

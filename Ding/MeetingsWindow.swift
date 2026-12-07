@@ -41,8 +41,18 @@ struct MeetingsView: View {
                        let caption = VoiceStatusCaption.text(for: model.voices.status) {
                         Text(caption).font(.caption).foregroundStyle(.secondary)
                     }
-                    ForEach(Array(content.transcriptLines.enumerated()), id: \.offset) { _, line in
-                        Self.row(line).textSelection(.enabled)
+                    let stored = meetings.records.first { $0.id == meetings.selectedID }?.lines ?? []
+                    ForEach(Array(content.transcriptLines.enumerated()), id: \.offset) { index, line in
+                        if line.speaker.isMe || index >= stored.count || meetings.selectedID == nil {
+                            Self.row(line).textSelection(.enabled)
+                        } else {
+                            HStack(alignment: .firstTextBaseline, spacing: 4) {
+                                Text(line.clock)
+                                SpeakerMenu(model: model, meetingID: meetings.selectedID ?? "",
+                                            speakerID: stored[index].speakerID, lineIndex: index)
+                                Text(": \(line.text)").textSelection(.enabled)
+                            }
+                        }
                     }
                     if let text = content.detailText {
                         Text(text).foregroundStyle(.secondary)
@@ -53,6 +63,10 @@ struct MeetingsView: View {
             }
         }
         .frame(minWidth: 640, minHeight: 360)
+        .sheet(isPresented: Binding(get: { model.checkSheetMeetingID != nil },
+                                    set: { if !$0 { model.closeCheck() } })) {
+            if let id = model.checkSheetMeetingID { CheckSheet(model: model, meetingID: id) }
+        }
     }
 
     /// "0:12 Sam?: text", the "?" of a guessed name in the secondary colour.

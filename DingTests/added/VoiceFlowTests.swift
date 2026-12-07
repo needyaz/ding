@@ -118,7 +118,7 @@ final class VoiceFlowTests: IsolatedDefaultsTestCase {
 
     func testTheNotesTabHasTheSwitchOnByDefault() {
         XCTAssertEqual(SettingsTab.allCases.last, .notes)
-        XCTAssertEqual(NotesTab.rows, ["Tell voices apart"])
+        XCTAssertEqual(NotesTab.rows, ["Tell voices apart", "Check who spoke"])
         let host = NSHostingView(rootView: SettingsView(model: .test(), initialTab: .notes))
         host.frame = NSRect(x: 0, y: 0, width: 480, height: 440)
         host.layoutSubtreeIfNeeded()

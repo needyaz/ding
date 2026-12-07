@@ -48,4 +48,18 @@ final class MeetingStoreTests: XCTestCase {
         try store.save(record("a"))
         XCTAssertEqual(store.load(), [])
     }
+
+    func testSavedSpeakersAreReadBackAndUnstoredMeetingsAreLeftAlone() throws {
+        let store = MeetingStore(root: root)
+        try store.save(record("a", title: "kept"))
+        let line = TranscriptLine(startMs: 0, endMs: 10, track: .them, text: "hi", speakerNumber: 1)
+        XCTAssertTrue(store.saveSpeakers(meetingID: "a", speakers: [.voice(id: "1", name: "Kim", isUserSet: true)], lines: [line]))
+        XCTAssertFalse(store.saveSpeakers(meetingID: "b", speakers: [], lines: []))
+        let reread = store.load()
+        XCTAssertEqual(reread.map(\.id), ["a"])
+        XCTAssertEqual(reread.first?.title, "kept")
+        XCTAssertEqual(reread.first?.speakers?.map(\.label), ["Kim"])
+        XCTAssertEqual(reread.first?.lines, [line])
+        XCTAssertEqual(store.knownNames(), ["Kim"])
+    }
 }

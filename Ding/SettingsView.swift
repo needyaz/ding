@@ -215,13 +215,17 @@ struct ServiceOpenPicker: View {
 
 struct NotesTab: View {
     /// The labels the tab renders from.
-    static let rows = ["Tell voices apart"]
+    static let rows = ["Tell voices apart", "Check who spoke"]
 
     @AppStorage(Pref.tellVoicesApart) private var tellVoicesApart = Pref.Default.tellVoicesApart
+    @AppStorage(Pref.checkWhoSpoke) private var checkWhoSpoke = Pref.Default.checkWhoSpoke.rawValue
 
     var body: some View {
         Form {
             Toggle(Self.rows[0], isOn: $tellVoicesApart)
+            Picker(Self.rows[1], selection: $checkWhoSpoke) {
+                ForEach(CheckWhoSpoke.allCases, id: \.rawValue) { Text($0.title).tag($0.rawValue) }
+            }
         }
         .formStyle(.grouped)
     }

@@ -46,6 +46,10 @@ final class AppModel {
     let recorder: MeetingRecorder
     let meetings: MeetingsModel
     let voices: MeetingVoices
+    let checkNotifier: CheckNotifier
+    /// The meeting whose "Check who spoke" sheet is open.
+    var checkSheetMeetingID: String?
+    @ObservationIgnored var presentMeetings: () -> Void = {}
     /// Set when the real voice work is built: they follow the recording being made.
     @ObservationIgnored private var voiceStore: MeetingVoiceStore?
     @ObservationIgnored private var themAudio: FileThemAudio?
@@ -57,7 +61,8 @@ final class AppModel {
     @ObservationIgnored private var saveTask: Task<Void, Never>?
 
     init(calendar: CalendarSource? = nil, notifier: NotificationScheduling? = nil, recorder: MeetingRecorder? = nil,
-         meetings: MeetingsModel? = nil, speech: SpeechTranscribing? = nil, voices: MeetingVoices? = nil) {
+         meetings: MeetingsModel? = nil, speech: SpeechTranscribing? = nil, voices: MeetingVoices? = nil,
+         checkNotifier: CheckNotifier? = nil) {
         let version = ProcessInfo.processInfo.operatingSystemVersion
         #if arch(arm64)
         let appleSilicon = true
@@ -80,6 +85,9 @@ final class AppModel {
             self.voices = MeetingVoices(embedder: { nil }, audio: audio,
                                         isEnabled: { Pref.defaults.bool(forKey: Pref.tellVoicesApart) }, store: store)
         }
+        self.checkNotifier = checkNotifier ?? CheckNotifier(
+            notifier: LaunchEnvironment.isUnderTests ? InertCheckNotifier() : UserCheckNotifier(),
+            setting: { Pref.checkWhoSpokeSetting })
         self.calendar = calendar ?? CalendarStore()
         self.scheduler = Scheduler(notifier: notifier ?? UserNotificationScheduler())
         let alerts = AlertController()
@@ -155,6 +163,13 @@ final class AppModel {
         voiceJobs -= 1
     }
 
+    /// The meeting's labels are final: asks the notifier whether to send "Check who spoke".
+    private func checkNotifyFinished(_ id: String) {
+        guard let record = meetings.records.first(where: { $0.id == id }) else { return }
+        checkNotifier.meetingFinished(meetingID: id, meetingTitle: TranscriptFormat.listTitle(record),
+                                      speakers: speakers(meetingID: id))
+    }
+
     private func themLinesFinal(_ lines: [TranscriptLine]) {
         guard voiceJobs == 0 else { return }
         if let id = recorder.current?.id { followRecording(id, files: recorder.files) }
@@ -168,6 +183,7 @@ final class AppModel {
             saveTask = nil
         }
         meetings.upsert(record)
+        checkNotifyFinished(record.id)
     }
 
     // MARK: Derived state
@@ -341,6 +357,66 @@ final class AppModel {
 
     func stopRecording() {
         recorder.stop()
+    }
+
+    // MARK: Who spoke
+
+    func openCheck(meetingID: String) {
+        checkSheetMeetingID = meetingID
+        meetings.selectedID = meetingID
+        presentMeetings()
+    }
+
+    func closeCheck() {
+        checkSheetMeetingID = nil
+    }
+
+    /// The meeting's stored speakers, or those the naming rules give its lines and invitees.
+    func speakers(meetingID: String) -> [MeetingSpeaker] {
+        guard let record = meetings.records.first(where: { $0.id == meetingID }) else { return [] }
+        if let stored = record.speakers { return stored }
+        if let c = derivedSpeakers[meetingID], c.lines == record.lines, c.invitees == record.invitees { return c.speakers }
+        let derived = MeetingSpeaker.derive(lines: record.lines, invitees: record.invitees)
+        derivedSpeakers[meetingID] = (record.lines, record.invitees, derived)
+        return derived
+    }
+
+    /// The last derived speakers per meeting, so redrawing a long transcript derives them once.
+    @ObservationIgnored private var derivedSpeakers: [String: (lines: [TranscriptLine], invitees: [Invitee], speakers: [MeetingSpeaker])] = [:]
+
+    func confirmSpeaker(_ speakerID: String, meetingID: String) {
+        let current = speakers(meetingID: meetingID)
+        guard let name = current.first(where: { $0.id == speakerID })?.name else { return }
+        apply(SpeakerEdits.confirm(speakerID, in: current), from: speakerID, name: name, meetingID: meetingID)
+    }
+
+    func nameSpeaker(_ speakerID: String, as name: String, meetingID: String) {
+        let name = name.trimmingCharacters(in: .whitespacesAndNewlines)
+        apply(SpeakerEdits.name(speakerID, as: name, in: speakers(meetingID: meetingID)),
+              from: speakerID, name: name, meetingID: meetingID)
+    }
+
+    func mergeSpeaker(_ speakerID: String, into other: String, meetingID: String) {
+        guard let record = meetings.records.first(where: { $0.id == meetingID }) else { return }
+        let result = SpeakerEdits.merge(speakerID, into: other, lines: record.lines, speakers: speakers(meetingID: meetingID))
+        meetings.saveSpeakers(meetingID: meetingID, speakers: result.speakers, lines: result.lines)
+    }
+
+    func splitSpeaker(_ speakerID: String, atLine lineIndex: Int, meetingID: String) {
+        guard let record = meetings.records.first(where: { $0.id == meetingID }) else { return }
+        let result = SpeakerEdits.split(speakerID, atLine: lineIndex, lines: record.lines, speakers: speakers(meetingID: meetingID))
+        meetings.saveSpeakers(meetingID: meetingID, speakers: result.speakers, lines: result.lines)
+    }
+
+    /// Stores an edit's speakers; when the edited speaker was merged into one that already had the name, its lines follow.
+    private func apply(_ edited: [MeetingSpeaker], from speakerID: String, name: String, meetingID: String) {
+        guard let record = meetings.records.first(where: { $0.id == meetingID }) else { return }
+        var lines = record.lines
+        if !edited.contains(where: { $0.id == speakerID }),
+           let target = edited.first(where: { !$0.isMe && $0.name?.lowercased() == name.lowercased() }) {
+            for i in lines.indices where lines[i].speakerID == speakerID { lines[i].speakerID = target.id }
+        }
+        meetings.saveSpeakers(meetingID: meetingID, speakers: edited, lines: lines)
     }
 
     func openSettings() {

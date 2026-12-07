@@ -16,6 +16,16 @@ final class MeetingRecordTests: DingCoreTestCase {
         XCTAssertEqual(back, m)
     }
 
+    func testALineKeepsTheSpeakerItWasGiven() throws {
+        let line = TranscriptLine(startMs: 0, endMs: 1, track: .them, text: "hi", speakerNumber: 1, speakerID: "B")
+        XCTAssertEqual(line.speakerID, "B")
+        let data = try JSONEncoder().encode(record(lines: [line]))
+        let back = try JSONDecoder().decode(MeetingRecord.self, from: data)
+        XCTAssertEqual(back.lines.first?.speakerID, "B")
+        XCTAssertNil(back.speakers)
+        XCTAssertEqual(TranscriptLine(startMs: 0, endMs: 1, track: .them, text: "hi", speakerNumber: 2).speakerID, "2")
+    }
+
     func testOlderFilesWithoutCalendarAndServiceStillLoad() throws {
         let data = try JSONEncoder().encode(record())
         var object = try XCTUnwrap(JSONSerialization.jsonObject(with: data) as? [String: Any])
