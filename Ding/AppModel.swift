@@ -112,6 +112,7 @@ final class AppModel {
             record.isFinal = true
             self.meetings.upsert(record)
         }
+        self.meetings.rememberedMatches = { [weak self] lines in self?.rememberedMatches(in: lines) ?? [:] }
         self.voiceMemory.housekeeping()
         watchRecording()
     }

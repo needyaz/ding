@@ -7,6 +7,9 @@ import DingCore
 final class MeetingsModel {
     private(set) var records: [MeetingRecord] = []
     var selectedID: String?
+    /// The remembered named voice each voice number of a meeting's lines resembles; set by the app, so saving a
+    /// meeting's derived speakers keeps the names the voice memory gives.
+    @ObservationIgnored var rememberedMatches: (([TranscriptLine]) -> [Int: RememberedMatch])?
     @ObservationIgnored private let store: MeetingStore
 
     init(store: MeetingStore) {
@@ -93,7 +96,8 @@ extension MeetingsModel: MeetingVoiceAccess {
 
     func setLabel(meetingID: String, voiceID: String, name: String) {
         guard let record = records.first(where: { $0.id == meetingID }) else { return }
-        let speakers = record.speakers ?? MeetingSpeaker.derive(lines: record.lines, invitees: record.invitees)
+        let speakers = record.speakers ?? MeetingSpeaker.derive(lines: record.lines, invitees: record.invitees,
+                                                                remembered: rememberedMatches?(record.lines) ?? [:])
         applySpeakerEdit(SpeakerEdits.name(voiceID, as: name, in: speakers), from: voiceID, name: name, meetingID: meetingID)
     }
 
