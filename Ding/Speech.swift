@@ -193,6 +193,103 @@ private final class RecognizerSession: SpeechSession {
     }
 }
 
+/// Holds the live chunks of one speech session until its engine is up, then passes them on in order. When the
+/// engine fails to start, the held chunks are released and later chunks are dropped.
+final class ChunkFeed {
+    private enum Phase { case starting, running, failed }
+
+    private let feed: (PcmChunk) -> Void
+    private let lock = NSLock()
+    private var phase = Phase.starting
+    /// Chunks appended and not yet passed on, in order.
+    private var held: [PcmChunk] = []
+    /// One caller at a time passes the held chunks on, so their order holds.
+    private var draining = false
+    private var ended = false
+    private var waiters: [CheckedContinuation<Void, Never>] = []
+
+    /// Begins one task that awaits `start` once; the outcome decides whether the chunks go on or are dropped.
+    init(start: @escaping () async -> Bool, feed: @escaping (PcmChunk) -> Void) {
+        self.feed = feed
+        Task { [weak self] in
+            let ok = await start()
+            self?.started(ok)
+        }
+    }
+
+    var failed: Bool { lock.withLock { phase == .failed } }
+
+    var pendingCount: Int { lock.withLock { held.count } }
+
+    func append(_ chunk: PcmChunk) {
+        let drainNow = lock.withLock { () -> Bool in
+            guard phase != .failed, !ended else { return false }
+            held.append(chunk)
+            guard phase == .running, !draining else { return false }
+            draining = true
+            return true
+        }
+        if drainNow { drain() }
+    }
+
+    /// Ends the input; returns once the engine has answered and, if it started, every chunk has been passed on.
+    func finish() async {
+        await withCheckedContinuation { (continuation: CheckedContinuation<Void, Never>) in
+            let done = lock.withLock { () -> Bool in
+                ended = true
+                if isIdle { return true }
+                waiters.append(continuation)
+                return false
+            }
+            if done { continuation.resume() }
+        }
+    }
+
+    /// Under the lock: nothing is left to pass on, and the engine has answered.
+    private var isIdle: Bool {
+        phase == .failed || (phase == .running && held.isEmpty && !draining)
+    }
+
+    private func started(_ ok: Bool) {
+        let drainNow = lock.withLock { () -> Bool in
+            guard ok else {
+                phase = .failed
+                held = []
+                return false
+            }
+            phase = .running
+            guard !held.isEmpty else { return false }
+            draining = true
+            return true
+        }
+        if drainNow { drain() } else { resumeFinishing() }
+    }
+
+    /// Passes the held chunks on until none are left. A chunk leaves the queue only after it has been passed on.
+    private func drain() {
+        while let chunk = lock.withLock({ () -> PcmChunk? in
+            if held.isEmpty {
+                draining = false
+                return nil
+            }
+            return held[0]
+        }) {
+            feed(chunk)
+            lock.withLock { _ = held.removeFirst() }
+        }
+        resumeFinishing()
+    }
+
+    private func resumeFinishing() {
+        let toResume = lock.withLock { () -> [CheckedContinuation<Void, Never>] in
+            guard isIdle else { return [] }
+            defer { waiters = [] }
+            return waiters
+        }
+        toResume.forEach { $0.resume() }
+    }
+}
+
 #if compiler(>=6.2)
 /// macOS 26: `SpeechAnalyzer` with a `SpeechTranscriber`, only for a language already installed on this Mac.
 @available(macOS 26, *)
@@ -206,26 +303,17 @@ private final class AnalyzerSession: SpeechSession {
     private var converter: AVAudioConverter?
     private var format: AVAudioFormat?
     private var nextFrame: Int64 = 0
-    private let chunks: AsyncStream<PcmChunk>
-    private let chunkInput: AsyncStream<PcmChunk>.Continuation
-    private var feeder: Task<Void, Never>?
+    /// Takes the chunks in order once the analyzer is up; released when it fails to start.
+    private var chunkFeed: ChunkFeed?
     private var failedFlag = false
 
-    var failed: Bool { lock.withLock { failedFlag } }
+    var failed: Bool { lock.withLock { failedFlag } || (chunkFeed?.failed ?? false) }
 
     init(track: RecorderTrack, onLines: @escaping @MainActor ([TranscriptLine]) -> Void) {
         self.track = track
         self.onLines = onLines
-        (chunks, chunkInput) = AsyncStream<PcmChunk>.makeStream()
-        // One task takes the chunks in order, once the analyzer is up.
-        feeder = Task { [weak self] in
-            guard let self else { return }
-            guard await start() else {
-                lock.withLock { self.failedFlag = true }
-                return
-            }
-            for await chunk in chunks { feed(chunk) }
-        }
+        chunkFeed = ChunkFeed(start: { [weak self] in await self?.start() ?? false },
+                              feed: { [weak self] in self?.feed($0) })
     }
 
     /// The installed language that matches the Mac's own, nil when there is none.
@@ -273,7 +361,7 @@ private final class AnalyzerSession: SpeechSession {
         return true
     }
 
-    func append(_ chunk: PcmChunk) { chunkInput.yield(chunk) }
+    func append(_ chunk: PcmChunk) { chunkFeed?.append(chunk) }
 
     private func feed(_ chunk: PcmChunk) {
         guard let buffer = AppleSpeechTranscriber.buffer(chunk) else { return }
@@ -303,8 +391,7 @@ private final class AnalyzerSession: SpeechSession {
     }
 
     func finish() async {
-        chunkInput.finish()
-        await feeder?.value
+        await chunkFeed?.finish()
         let (input, analyzer, results) = lock.withLock { (self.input, self.analyzer, self.results) }
         input?.finish()
         try? await analyzer?.finalizeAndFinishThroughEndOfInput()

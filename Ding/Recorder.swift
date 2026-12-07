@@ -68,6 +68,8 @@ final class MeetingRecorder {
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private let stopGrace: TimeInterval
     @ObservationIgnored private var run: Run?
+    /// Runs not yet completed: an earlier one can still be finishing its sessions while a newer one records.
+    @ObservationIgnored private var incomplete: [Run] = []
     @ObservationIgnored private var graceTask: Task<Void, Never>?
 
     init(launcher: RecorderLaunching, root: URL?, availability: RecorderAvailability = .available,
@@ -107,6 +109,7 @@ final class MeetingRecorder {
         self.files = files
         let run = Run(files: files)
         self.run = run
+        incomplete.append(run)
         do {
             try FileManager.default.createDirectory(at: files.directory, withIntermediateDirectories: true)
         } catch {
@@ -157,19 +160,21 @@ final class MeetingRecorder {
         for files in awaitingVoiceWork.values { files.deleteAudio() }
         awaitingVoiceWork = [:]
         guard let run else { return }
-        guard !run.completed else {
-            run.files.deleteAudio()
-            return
-        }
+        if run.completed { run.files.deleteAudio() }
         let active = phase == .starting || phase == .stopping || isRecording
-        if active { sendStop(run) }
         graceTask?.cancel()
-        if active { run.process?.terminate() }
-        if !run.finished {
-            run.finished = true
-            run.endedAt = run.stoppedAt ?? now()
+        for other in incomplete {
+            let isCurrent = other === run
+            if active && isCurrent {
+                sendStop(other)
+                other.process?.terminate()
+            }
+            if !other.finished {
+                other.finished = true
+                other.endedAt = other.stoppedAt ?? now()
+            }
+            complete(other, waitsForWork: false)
         }
-        complete(run, waitsForWork: false)
         if active { phase = .idle }
     }
 
@@ -233,6 +238,7 @@ final class MeetingRecorder {
     private func complete(_ run: Run, waitsForWork: Bool = true) {
         guard !run.completed else { return }
         run.completed = true
+        incomplete.removeAll { $0 === run }
         let work = waitsForWork ? afterFinished : nil
         guard var record = run.record else {
             run.files.deleteAudio()

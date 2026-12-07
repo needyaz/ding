@@ -162,8 +162,11 @@ final class AppModel {
     }
 
     private func recordingFinished(_ record: MeetingRecord) {
-        saveTask?.cancel()
-        saveTask = nil
+        // The pending save, if any, is for the newest recording: an earlier one finishing late must not drop it.
+        if record.id == recorder.current?.id {
+            saveTask?.cancel()
+            saveTask = nil
+        }
         meetings.upsert(record)
     }
 
