@@ -60,7 +60,7 @@ final class BlindNoCallSoundTests: XCTestCase {
         assertHidden(recorder, "before 30 seconds")
         chunk("them", startMs: 29_000, ms: 1_000)
         assertShown(recorder, "once 30 seconds of silence were received")
-        XCTAssertTrue(caption(recorder).hasPrefix("Recording 0:0"), "Expected the clock first, got: \(caption(recorder))")
+        XCTAssertTrue(caption(recorder).hasPrefix("Transcribing 0:0"), "Expected the clock first, got: \(caption(recorder))")
     }
 
     func testMicrophoneChunksAloneBringTheText() {

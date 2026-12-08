@@ -75,7 +75,7 @@ final class BlindTranscriptCoreTests: XCTestCase {
                           lines: lines, isFinal: final, speechNote: note)
         }
         let empty = MeetingsWindowContent.make(meetings: [], recordingID: nil, selectedID: nil, dateFormatter: { _ in "d" })
-        XCTAssertEqual(empty.emptyListText, "No recorded meetings yet.")
+        XCTAssertEqual(empty.emptyListText, "No transcribed meetings yet.")
         XCTAssertEqual(empty.detailText, "Select a meeting.")
         let ms = [rec("a", 0), rec("b", 200), rec("c", 100, lines: [line(12_000, .me, "text")], final: true)]
         let c = MeetingsWindowContent.make(meetings: ms, recordingID: "b", selectedID: "c", dateFormatter: { _ in "D" })

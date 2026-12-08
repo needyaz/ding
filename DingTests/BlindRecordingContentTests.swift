@@ -71,23 +71,23 @@ final class BlindRecordingContentTests: XCTestCase {
         }
         let idle = make(.idle)
         XCTAssertEqual(idle.action, .record)
-        XCTAssertEqual(idle.buttonTitle, "Record this meeting")
+        XCTAssertEqual(idle.buttonTitle, "Transcribe this meeting")
         XCTAssertEqual(idle.caption, "Standup")
-        XCTAssertEqual(make(.idle, target: nil).caption, "Recording is available while a meeting is on.")
-        XCTAssertEqual(make(.starting).caption, "Starting the recorder…")
+        XCTAssertEqual(make(.idle, target: nil).caption, "Transcribing is available while a meeting is on.")
+        XCTAssertEqual(make(.starting).caption, "Starting to transcribe…")
         let rec = make(.recording(since: now.addingTimeInterval(-5)))
         XCTAssertEqual(rec.action, .stop)
-        XCTAssertEqual(rec.buttonTitle, "Stop recording")
-        XCTAssertEqual(rec.caption, "Recording 0:05")
-        XCTAssertEqual(make(.recording(since: now.addingTimeInterval(-3723))).caption, "Recording 1:02:03")
+        XCTAssertEqual(rec.buttonTitle, "Stop transcribing")
+        XCTAssertEqual(rec.caption, "Transcribing 0:05")
+        XCTAssertEqual(make(.recording(since: now.addingTimeInterval(-3723))).caption, "Transcribing 1:02:03")
         XCTAssertEqual(make(.recording(since: now.addingTimeInterval(-5)), [.noSystemAudio]).caption,
-                       "Recording 0:05 · The call's sound is not being captured")
+                       "Transcribing 0:05 · The call's sound is not being captured")
         XCTAssertEqual(make(.recording(since: now.addingTimeInterval(-5)), [.micRefused]).caption,
-                       "Recording 0:05 · Ding may not use the microphone")
+                       "Transcribing 0:05 · Ding may not use the microphone")
         XCTAssertEqual(make(.stopping).caption, "Finishing…")
-        XCTAssertEqual(make(.failed(.couldNotStart)).caption, "Ding could not start the recorder.")
+        XCTAssertEqual(make(.failed(.couldNotStart)).caption, "Ding could not start transcribing.")
         XCTAssertEqual(make(.failed(.microphoneDenied)).caption, "Allow Ding to use the microphone in System Settings, then try again.")
-        XCTAssertEqual(make(.failed(.endedUnexpectedly)).caption, "The recording stopped unexpectedly. Its audio was deleted.")
+        XCTAssertEqual(make(.failed(.endedUnexpectedly)).caption, "Transcribing stopped unexpectedly. Its audio was deleted.")
         XCTAssertEqual(make(.failed(.couldNotStart), target: nil).action, .none)
     }
 }
