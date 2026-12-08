@@ -83,12 +83,12 @@ final class AppModel {
         if let voices {
             self.voices = voices
         } else {
-            // No voice model exists yet, so the real one has no embedder and does nothing.
+            // MeetingVoices asks for the embedder on first use and only while the setting is on; the model loads on its first print.
             let store = MeetingVoiceStore(meetings: self.meetings)
             let audio = FileThemAudio()
             self.voiceStore = store
             self.themAudio = audio
-            self.voices = MeetingVoices(embedder: { nil }, audio: audio,
+            self.voices = MeetingVoices(embedder: { SherpaVoiceEmbedder() }, audio: audio,
                                         isEnabled: { Pref.defaults.bool(forKey: Pref.tellVoicesApart) }, store: store)
         }
         // Under tests the real one keeps its file in a temporary folder, never the app's container.

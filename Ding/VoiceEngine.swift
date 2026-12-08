@@ -57,3 +57,61 @@ final class FileThemAudio: ThemAudioSource, @unchecked Sendable {
         return Array(UnsafeBufferPointer(start: data[0], count: Int(output.frameLength)))
     }
 }
+
+/// The real voice embedder: NVIDIA TitaNet Large run by sherpa-onnx, both bundled in the app.
+final class SherpaVoiceEmbedder: VoiceEmbedding, @unchecked Sendable {
+    struct Failure: Error, CustomStringConvertible {
+        let description: String
+    }
+
+    private let lock = NSLock()
+    private var extractor: OpaquePointer?
+
+    init() {}
+
+    deinit {
+        if let extractor { SherpaOnnxDestroySpeakerEmbeddingExtractor(extractor) }
+    }
+
+    func embed(samples: [Float]) throws -> VoicePrint {
+        lock.lock()
+        defer { lock.unlock() }
+        let extractor = try loadedExtractor()
+        guard let stream = SherpaOnnxSpeakerEmbeddingExtractorCreateStream(extractor) else {
+            throw Failure(description: "The voice model made no stream.")
+        }
+        defer { SherpaOnnxDestroyOnlineStream(stream) }
+        samples.withUnsafeBufferPointer {
+            SherpaOnnxOnlineStreamAcceptWaveform(stream, Int32(FileThemAudio.sampleRate), $0.baseAddress, Int32($0.count))
+        }
+        SherpaOnnxOnlineStreamInputFinished(stream)
+        guard SherpaOnnxSpeakerEmbeddingExtractorIsReady(extractor, stream) != 0 else {
+            throw Failure(description: "The recording is too short for a voice print.")
+        }
+        guard let raw = SherpaOnnxSpeakerEmbeddingExtractorComputeEmbedding(extractor, stream) else {
+            throw Failure(description: "The voice model made no voice print.")
+        }
+        defer { SherpaOnnxSpeakerEmbeddingExtractorDestroyEmbedding(raw) }
+        let count = Int(SherpaOnnxSpeakerEmbeddingExtractorDim(extractor))
+        return VoicePrint(values: Array(UnsafeBufferPointer(start: raw, count: count)))
+    }
+
+    /// Loads the bundled model on first use. Called with the lock held.
+    private func loadedExtractor() throws -> OpaquePointer {
+        if let extractor { return extractor }
+        guard let path = Bundle.main.path(forResource: "titanet-large-en", ofType: "onnx", inDirectory: "Voices") else {
+            throw Failure(description: "The voice model is not in the app.")
+        }
+        let created: OpaquePointer? = path.withCString { model in
+            "cpu".withCString { provider in
+                var config = SherpaOnnxSpeakerEmbeddingExtractorConfig(
+                    model: model, num_threads: Int32(min(4, ProcessInfo.processInfo.activeProcessorCount)),
+                    debug: 0, provider: provider)
+                return SherpaOnnxCreateSpeakerEmbeddingExtractor(&config)
+            }
+        }
+        guard let created else { throw Failure(description: "The voice model could not be loaded.") }
+        extractor = created
+        return created
+    }
+}

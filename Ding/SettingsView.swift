@@ -87,13 +87,19 @@ struct SettingsView: View {
 
 struct AboutSection: View {
     var body: some View {
-        HStack(spacing: 14) {
-            Text(AppInfo.versionLine).foregroundStyle(.secondary)
-            Spacer()
-            ForEach(AboutLink.allCases, id: \.self) { link in
-                Button(link.title) { link.open() }
-                    .buttonStyle(.link)
+        VStack(alignment: .leading, spacing: 6) {
+            HStack(spacing: 14) {
+                Text(AppInfo.versionLine).foregroundStyle(.secondary)
+                Spacer()
+                ForEach(AboutLink.allCases, id: \.self) { link in
+                    Button(link.title) { link.open() }
+                        .buttonStyle(.link)
+                }
             }
+            Text(VoiceCredit.text)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+                .fixedSize(horizontal: false, vertical: true)
         }
         .font(.callout)
         .padding(.top, 10)

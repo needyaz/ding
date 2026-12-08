@@ -36,8 +36,12 @@ targets:
       - path: Ding
         excludes:
           - Resources/Licenses
+          - Resources/Voices
       # A folder reference keeps the licence under Contents/Resources/Licenses.
       - path: Ding/Resources/Licenses
+        type: folder
+      # The voice model is found under Contents/Resources/Voices.
+      - path: Ding/Resources/Voices
         type: folder
     dependencies:
       - package: DingCore
@@ -45,6 +49,13 @@ targets:
         product: DingIPC
       - package: KeyboardShortcuts
       - package: MenuBarExtraAccess
+      # The voice library (sherpa-onnx with ONNX Runtime), signed with the app's team on copy.
+      - framework: Vendor/sherpa-onnx/lib/libsherpa-onnx-c-api.dylib
+        embed: true
+        codeSign: true
+      - framework: Vendor/sherpa-onnx/lib/libonnxruntime.dylib
+        embed: true
+        codeSign: true
       # The MCP helper ships inside the app bundle, so every install has it.
       - target: ding-mcp
         embed: true
@@ -93,6 +104,8 @@ targets:
         PRODUCT_MODULE_NAME: Ding
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: NO
+        SWIFT_OBJC_BRIDGING_HEADER: Ding/Ding-Bridging-Header.h
+        LIBRARY_SEARCH_PATHS: $(SRCROOT)/Vendor/sherpa-onnx/lib
     scheme:
       testTargets:
         - DingTests
@@ -104,6 +117,9 @@ targets:
       - path: DingTests
         excludes:
           - BlindTestFailuresMakefileTests.swift
+      # The test recordings are found under Voices in the test bundle.
+      - path: DingTests/Voices
+        type: folder
     dependencies:
       - target: Ding
       - package: DingCore

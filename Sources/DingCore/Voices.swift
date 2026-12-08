@@ -413,3 +413,8 @@ enum VoiceMath {
         return (w, vectors)
     }
 }
+
+/// The credit for the voice model and the library that runs it, shown under Settings.
+public enum VoiceCredit {
+    public static let text = "Voice separation uses TitaNet Large by NVIDIA, licensed under CC BY 4.0 (creativecommons.org/licenses/by/4.0/). The weights are converted to ONNX; no other changes were made. It runs on sherpa-onnx (Apache-2.0) and ONNX Runtime (MIT)."
+}

@@ -1,0 +1,1 @@
+The .flac files here are unchanged utterances from the LibriSpeech ASR corpus (dev-clean), (c) 2014 by Vassil Panayotov, prepared with the assistance of Daniel Povey, https://www.openslr.org/12/, licensed under CC BY 4.0, https://creativecommons.org/licenses/by/4.0/. No changes were made.
