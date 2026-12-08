@@ -13,9 +13,15 @@ final class VoiceViewTests: IsolatedDefaultsTestCase {
     }
 
     func testAboutRendersTheCredit() {
-        let host = NSHostingView(rootView: AboutSection())
+        let long = String(repeating: "NVIDIA TitaNet, sherpa-onnx and ONNX Runtime. ", count: 12)
+        XCTAssertGreaterThan(aboutHeight(credit: long), aboutHeight(credit: ""))
+        XCTAssertGreaterThan(aboutHeight(credit: long), aboutHeight(credit: "x"))
+    }
+
+    private func aboutHeight(credit: String) -> CGFloat {
+        let host = NSHostingView(rootView: AboutSection(credit: credit).frame(width: 480))
         host.frame = NSRect(x: 0, y: 0, width: 480, height: 600)
         host.layoutSubtreeIfNeeded()
-        XCTAssertGreaterThan(host.fittingSize.height, 0)
+        return host.fittingSize.height
     }
 }

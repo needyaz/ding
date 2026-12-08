@@ -117,6 +117,7 @@ targets:
       - path: DingTests
         excludes:
           - BlindTestFailuresMakefileTests.swift
+          - Voices
       # The test recordings are found under Voices in the test bundle.
       - path: DingTests/Voices
         type: folder

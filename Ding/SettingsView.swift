@@ -86,6 +86,8 @@ struct SettingsView: View {
 // MARK: - About
 
 struct AboutSection: View {
+    var credit: String = VoiceCredit.text
+
     var body: some View {
         VStack(alignment: .leading, spacing: 6) {
             HStack(spacing: 14) {
@@ -96,7 +98,7 @@ struct AboutSection: View {
                         .buttonStyle(.link)
                 }
             }
-            Text(VoiceCredit.text)
+            Text(credit)
                 .font(.caption)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
