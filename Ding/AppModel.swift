@@ -470,6 +470,34 @@ final class AppModel {
         checkSheetMeetingID = nil
     }
 
+    /// The selected meeting's transcript as the Meetings window shows it, one "0:12 Sam: text" line per line; nil
+    /// when nothing is selected or the meeting has no lines.
+    var selectedTranscriptText: String? {
+        guard let id = meetings.selectedID, let record = meetings.records.first(where: { $0.id == id }),
+              !record.lines.isEmpty else { return nil }
+        let shown = meetings.content().transcriptLines
+        let speakers = speakers(meetingID: id)
+        let rows = zip(record.lines, shown).map { line, drawn -> String in
+            let name: String
+            if line.track == .me {
+                name = drawn.speaker.text
+            } else {
+                name = (speakers.first { $0.id == line.speakerID }
+                    ?? .voice(id: line.speakerID, number: Int(line.speakerID) ?? 1)).label
+            }
+            return "\(drawn.clock) \(name): \(drawn.text)"
+        }
+        return rows.joined(separator: "\n")
+    }
+
+    /// Puts the selected transcript on the clipboard; does nothing when there is none.
+    func copyTranscript(copy: (String) -> Void = { text in
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(text, forType: .string)
+    }) {
+        if let text = selectedTranscriptText { copy(text) }
+    }
+
     /// The meeting's stored speakers, or those the naming rules give its lines and invitees.
     func speakers(meetingID: String) -> [MeetingSpeaker] {
         guard let record = meetings.records.first(where: { $0.id == meetingID }) else { return [] }

@@ -5,6 +5,7 @@ import DingCore
 /// `MeetingsWindowContent`.
 struct MeetingsView: View {
     static let transcribingLabel = "Transcribing"
+    static let copyTranscriptLabel = "Copy transcript"
 
     let model: AppModel
 
@@ -45,6 +46,9 @@ struct MeetingsView: View {
         } detail: {
             ScrollView {
                 VStack(alignment: .leading, spacing: 6) {
+                    if model.selectedTranscriptText != nil {
+                        Button(Self.copyTranscriptLabel) { model.copyTranscript() }
+                    }
                     if let notice = model.voiceMemory.lastNotice,
                        model.voiceMemory.lastNoticeMeetingID == meetings.selectedID {
                         Text(notice).font(.caption).foregroundStyle(.secondary)
