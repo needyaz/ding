@@ -16,14 +16,14 @@ final class BlindProjectSpecExcludesTests: XCTestCase {
         return block
     }
 
-    func testDingTestsTargetExcludesOnlyTheMakefileTestCopy() throws {
+    func testDingTestsTargetExcludesTheMakefileTestCopyAndVoices() throws {
         let block = try dingTestsTargetLines()
         let joined = block.joined(separator: "\n")
-        XCTAssertTrue(joined.contains("      - path: DingTests\n        excludes:\n          - BlindTestFailuresMakefileTests.swift"),
-                      "Expected the DingTests sources to be '- path: DingTests' with one exclude, BlindTestFailuresMakefileTests.swift, but found:\n\(joined)")
+        XCTAssertTrue(joined.contains("      - path: DingTests\n        excludes:\n          - BlindTestFailuresMakefileTests.swift\n          - Voices\n"),
+                      "Expected the DingTests sources to be '- path: DingTests' with the excludes BlindTestFailuresMakefileTests.swift and Voices, but found:\n\(joined)")
         let excludeItems = block.filter { $0.hasPrefix("          - ") }
-        XCTAssertEqual(excludeItems, ["          - BlindTestFailuresMakefileTests.swift"],
-                       "Expected exactly one excluded file in the DingTests target, but found: \(excludeItems)")
+        XCTAssertEqual(excludeItems, ["          - BlindTestFailuresMakefileTests.swift", "          - Voices"],
+                       "Expected exactly two excluded entries in the DingTests target, but found: \(excludeItems)")
     }
 
     func testDingTestsTargetHasNoOtherExclusionKeys() throws {
