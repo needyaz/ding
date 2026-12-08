@@ -1,4 +1,5 @@
 import SwiftUI
+import AppKit
 import KeyboardShortcuts
 import DingCore
 
@@ -34,13 +35,28 @@ struct SettingsView: View {
         _selection = State(initialValue: initialTab)
     }
 
+    /// The width the content and tab bar are laid out in; wide enough for `tabBarWidth`.
+    static let contentWidth: CGFloat = 760
+
+    /// The width the tab bar needs to show every title in full: the widest case (selected, so bold),
+    /// plus each tab's icon allowance and padding.
+    @MainActor static var tabBarWidth: CGFloat {
+        let font = NSFont.boldSystemFont(ofSize: NSFont.systemFontSize)
+        let icon: CGFloat = 20
+        let padding: CGFloat = 24
+        return SettingsTab.allCases.reduce(0) { sum, tab in
+            let text = (tab.title as NSString).size(withAttributes: [.font: font]).width.rounded(.up)
+            return sum + max(text, icon) + padding
+        }
+    }
+
     var body: some View {
         VStack(spacing: 0) {
             tabs
             Divider()
             AboutSection()
         }
-        .frame(width: 480, height: contentHeight)
+        .frame(width: Self.contentWidth, height: contentHeight)
         .scenePadding()
     }
 

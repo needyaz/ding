@@ -33,4 +33,15 @@ final class SettingsWindowTests: XCTestCase {
         controller.show { ordered.append($0) }
         XCTAssertTrue(ordered[0] === ordered[1])
     }
+
+    func testTabBarFitsTheContentWidth() {
+        XCTAssertGreaterThan(SettingsView.tabBarWidth, 0)
+        XCTAssertLessThanOrEqual(SettingsView.tabBarWidth, SettingsView.contentWidth)
+    }
+
+    func testWindowContentIsAtLeastTheContentWidth() {
+        let window = SettingsWindowController().makeWindow()
+        window.contentView?.layoutSubtreeIfNeeded()
+        XCTAssertGreaterThanOrEqual(window.contentLayoutRect.width, SettingsView.contentWidth)
+    }
 }

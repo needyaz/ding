@@ -21,6 +21,7 @@ final class SettingsWindowController {
         window.title = "Ding Preferences"
         window.styleMask = [.titled, .closable]
         window.isReleasedWhenClosed = false
+        window.setContentSize(NSSize(width: SettingsView.contentWidth, height: window.contentLayoutRect.height))
         window.center()
         self.window = window
         return window
