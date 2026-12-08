@@ -54,6 +54,8 @@ final class AppModel {
     @ObservationIgnored private(set) var recordedMeetings: () -> [RecordedMeeting] = { [] }
     /// The meeting whose "Check who spoke" sheet is open.
     var checkSheetMeetingID: String?
+    /// The meeting the Meetings window is asking to delete.
+    private(set) var deleteConfirmationMeetingID: String?
     @ObservationIgnored var presentMeetings: () -> Void = {}
     /// Asks whether to transcribe a meeting that has begun; the answer comes back through the closure.
     @ObservationIgnored var askToTranscribe: (DingEvent, @escaping @MainActor (Bool) -> Void) -> Void = { event, answer in
@@ -446,6 +448,22 @@ final class AppModel {
         checkSheetMeetingID = meetingID
         meetings.selectedID = meetingID
         presentMeetings()
+    }
+
+    func requestDelete(meetingID: String) {
+        guard meetings.records.contains(where: { $0.id == meetingID }) else { return }
+        if let current = recorder.current, current.id == meetingID, !current.isFinal { return }
+        deleteConfirmationMeetingID = meetingID
+    }
+
+    func cancelDelete() {
+        deleteConfirmationMeetingID = nil
+    }
+
+    func confirmDelete() {
+        guard let id = deleteConfirmationMeetingID else { return }
+        meetings.delete(meetingID: id)
+        deleteConfirmationMeetingID = nil
     }
 
     func closeCheck() {

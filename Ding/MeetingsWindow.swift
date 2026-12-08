@@ -34,6 +34,12 @@ struct MeetingsView: View {
                         Text("\(row.dateLine) · \(row.length)").font(.caption).foregroundStyle(.secondary)
                     }
                     .tag(row.id)
+                    .contextMenu {
+                        Button(MeetingsWindowContent.deleteLabel, role: .destructive) {
+                            model.requestDelete(meetingID: row.id)
+                        }
+                        .disabled(!row.canDelete)
+                    }
                 }
             }
         } detail: {
@@ -69,6 +75,12 @@ struct MeetingsView: View {
             }
         }
         .frame(minWidth: 640, minHeight: 360)
+        .confirmationDialog(MeetingsWindowContent.deleteConfirmationTitle,
+                            isPresented: Binding(get: { model.deleteConfirmationMeetingID != nil },
+                                                 set: { if !$0 { model.cancelDelete() } })) {
+            Button(MeetingsWindowContent.deleteLabel, role: .destructive) { model.confirmDelete() }
+            Button(MeetingsWindowContent.cancelLabel, role: .cancel) { model.cancelDelete() }
+        }
         .sheet(isPresented: Binding(get: { model.checkSheetMeetingID != nil },
                                     set: { if !$0 { model.closeCheck() } })) {
             if let id = model.checkSheetMeetingID { CheckSheet(model: model, meetingID: id) }

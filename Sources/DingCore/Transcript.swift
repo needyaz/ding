@@ -154,12 +154,18 @@ public struct TranscriptDisplayLine: Equatable, Sendable {
 }
 
 public struct MeetingsWindowContent: Equatable, Sendable {
+    public static let deleteLabel = "Delete"
+    public static let deleteConfirmationTitle = "Delete this meeting?"
+    public static let cancelLabel = "Cancel"
+
     public struct Row: Equatable, Sendable, Identifiable {
         public var id: String
         public var title: String
         public var dateLine: String
         public var length: String
         public var isRecording: Bool
+        /// A meeting still being transcribed cannot be deleted.
+        public var canDelete: Bool { !isRecording }
 
         public init(id: String, title: String, dateLine: String, length: String, isRecording: Bool) {
             self.id = id

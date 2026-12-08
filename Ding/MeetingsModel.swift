@@ -45,6 +45,16 @@ final class MeetingsModel {
         records.sort { $0.start > $1.start }
     }
 
+    /// Removes the meeting from memory and disk. If it was selected, the next meeting in the list is, or none.
+    func delete(meetingID: String) {
+        guard let index = records.firstIndex(where: { $0.id == meetingID }) else { return }
+        try? store.delete(meetingID)
+        records.remove(at: index)
+        if selectedID == meetingID {
+            selectedID = index < records.count ? records[index].id : nil
+        }
+    }
+
     /// Keeps the result of a speaker edit in the meeting, in memory and on disk.
     func saveSpeakers(meetingID: String, speakers: [MeetingSpeaker], lines: [TranscriptLine]) {
         guard let index = records.firstIndex(where: { $0.id == meetingID }) else { return }

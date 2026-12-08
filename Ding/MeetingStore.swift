@@ -20,6 +20,12 @@ final class MeetingStore {
         try encoder.encode(m).write(to: folder.appendingPathComponent("meeting.json"), options: .atomic)
     }
 
+    /// Removes the meeting's folder; with no root nothing happens.
+    func delete(_ id: String) throws {
+        guard let folder = folder(id), FileManager.default.fileExists(atPath: folder.path) else { return }
+        try FileManager.default.removeItem(at: folder)
+    }
+
     /// Replaces the speakers and lines of a stored meeting, keeping the rest of it. Returns false when the meeting
     /// is not stored or could not be written.
     @discardableResult
