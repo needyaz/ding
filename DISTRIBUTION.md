@@ -6,7 +6,7 @@ Ding goes to TestFlight from the **build box only**, with one command:
 make testflight
 ```
 
-On any other machine that target does not exist (`No rule to make target`): `make/store.mk` is only included when
+On any other machine that target does not exist (the build stops with a missing-rule error): `make/store.mk` is only included when
 `make/local.mk` declares `BOX_NAME := prod-build`. The App Store Connect API key must only ever live on the build box.
 
 ## What `make testflight` does
