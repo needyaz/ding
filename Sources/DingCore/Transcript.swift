@@ -193,7 +193,7 @@ public struct MeetingsWindowContent: Equatable, Sendable {
                 length: TranscriptFormat.length($0), isRecording: $0.id == recordingID)
         }
         var content = MeetingsWindowContent(
-            rows: rows, emptyListText: meetings.isEmpty ? "No recorded meetings yet." : nil,
+            rows: rows, emptyListText: meetings.isEmpty ? "No transcribed meetings yet." : nil,
             transcriptRows: [], detailText: "Select a meeting.")
         guard let selected = meetings.first(where: { $0.id == selectedID }) else { return content }
         let labels = MeetingVoiceLabels.make(

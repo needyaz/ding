@@ -19,6 +19,8 @@ final class AppModel {
     private static let fetchDays = 14
     /// A safety net in case a calendar change notification is missed.
     private static let refreshInterval: TimeInterval = 15 * 60
+    /// How often a meeting's start and end are checked for automatic transcribing.
+    private static let followInterval: TimeInterval = 30
     /// Preference writes (sliders, the hotkey recorder) arrive in bursts.
     private static let preferenceDebounce: Duration = .milliseconds(250)
 
@@ -53,6 +55,15 @@ final class AppModel {
     /// The meeting whose "Check who spoke" sheet is open.
     var checkSheetMeetingID: String?
     @ObservationIgnored var presentMeetings: () -> Void = {}
+    /// Asks whether to transcribe a meeting that has begun; the answer comes back through the closure.
+    @ObservationIgnored var askToTranscribe: (DingEvent, @escaping @MainActor (Bool) -> Void) -> Void = { event, answer in
+        if LaunchEnvironment.isUnderTests { return }
+        TranscribePrompt.ask(event, answer: answer)
+    }
+    /// Meetings already started or asked about, so each is handled once.
+    @ObservationIgnored private var followedMeetingIDs: Set<String> = []
+    /// The meeting Ding started by itself, which it stops when it ends.
+    @ObservationIgnored private var autoStarted: DingEvent?
     /// Set when the real voice work is built: they follow the recording being made.
     @ObservationIgnored private var voiceStore: MeetingVoiceStore?
     @ObservationIgnored private var themAudio: FileThemAudio?
@@ -306,6 +317,9 @@ final class AppModel {
         Timer.scheduledTimer(withTimeInterval: Self.refreshInterval, repeats: true) { [weak self] _ in
             MainActor.assumeIsolated { self?.reload() }
         }
+        Timer.scheduledTimer(withTimeInterval: Self.followInterval, repeats: true) { [weak self] _ in
+            MainActor.assumeIsolated { self?.followMeetings() }
+        }
     }
 
     // MARK: Updates
@@ -319,6 +333,49 @@ final class AppModel {
         accounts = calendar.accounts()
         now = Date()
         rebuildSchedule()
+        followMeetings(now: now)
+    }
+
+    /// Starts, asks about or stops transcribing as the meeting on now begins and ends, per the automatic setting.
+    func followMeetings(now: Date = Date()) {
+        if let event = autoStarted, now >= event.end {
+            autoStarted = nil
+            if recorder.event?.id == event.id, recorder.phase == .starting || isRecordingPhase { stopRecording() }
+        }
+        let setting = Pref.autoTranscribeSetting
+        guard setting != .never, recorder.availability == .available else { return }
+        switch recorder.phase {
+        case .idle, .failed: break
+        default:
+            if let id = recorder.event?.id { followedMeetingIDs.insert(id) }
+            return
+        }
+        guard let event = RecordingTarget.pick(events: events, now: now),
+              event.start <= now, now < event.end, !followedMeetingIDs.contains(event.id) else { return }
+        followedMeetingIDs.insert(event.id)
+        switch setting {
+        case .always: startAutomatically(event)
+        case .askEachTime:
+            askToTranscribe(event) { [weak self] yes in
+                guard yes else { return }
+                self?.startAutomatically(event)
+            }
+        case .never: break
+        }
+    }
+
+    private var isRecordingPhase: Bool {
+        if case .recording = recorder.phase { return true }
+        return false
+    }
+
+    private func startAutomatically(_ event: DingEvent) {
+        switch recorder.phase {
+        case .idle, .failed: break
+        default: return
+        }
+        recorder.start(event: event)
+        autoStarted = event
     }
 
     func requestCalendarAccess() {
@@ -328,6 +385,7 @@ final class AppModel {
     private func tick() {
         now = Date()
         scheduler.scheduleTick(next: nextEvent)
+        followMeetings(now: now)
     }
 
     private func rebuildSchedule() {
@@ -342,6 +400,7 @@ final class AppModel {
             prefsVersion += 1
             now = Date()
             rebuildSchedule()
+            followMeetings(now: now)
         }
     }
 
@@ -372,10 +431,12 @@ final class AppModel {
 
     func startRecording() {
         guard let event = recordingTarget else { return }
+        followedMeetingIDs.insert(event.id)
         recorder.start(event: event)
     }
 
     func stopRecording() {
+        if let id = recorder.event?.id { followedMeetingIDs.insert(id) }
         recorder.stop()
     }
 

@@ -202,6 +202,19 @@ public enum RecordingTarget {
     }
 }
 
+/// Whether Ding transcribes meetings by itself.
+public enum AutoTranscribe: String, CaseIterable, Equatable, Sendable {
+    case always, never, askEachTime
+
+    public var title: String {
+        switch self {
+        case .always: "Always"
+        case .never: "Never"
+        case .askEachTime: "Ask each time"
+        }
+    }
+}
+
 public enum RecordingAction: Equatable, Sendable { case record, stop, none }
 
 public struct RecordingControlContent: Equatable, Sendable {
@@ -212,7 +225,7 @@ public struct RecordingControlContent: Equatable, Sendable {
     public static func make(availability: RecorderAvailability, target: DingEvent?, phase: RecorderPhase,
                             warnings: Set<RecorderWarning>, now: Date) -> RecordingControlContent {
         func record(_ caption: String) -> RecordingControlContent {
-            RecordingControlContent(action: .record, buttonTitle: "Record this meeting", caption: caption)
+            RecordingControlContent(action: .record, buttonTitle: "Transcribe this meeting", caption: caption)
         }
         func plain(_ caption: String) -> RecordingControlContent {
             RecordingControlContent(action: .none, buttonTitle: nil, caption: caption)
@@ -221,11 +234,11 @@ public struct RecordingControlContent: Equatable, Sendable {
         switch phase {
         case .idle:
             if let target { return record(target.title) }
-            return plain("Recording is available while a meeting is on.")
+            return plain("Transcribing is available while a meeting is on.")
         case .starting:
-            return plain("Starting the recorder…")
+            return plain("Starting to transcribe…")
         case .recording(let since):
-            var caption = "Recording " + clock(now.timeIntervalSince(since))
+            var caption = "Transcribing " + clock(now.timeIntervalSince(since))
             if warnings.contains(.noCallSound), !warnings.contains(.noSystemAudio) {
                 caption += " · No sound from the call yet. If others are talking, allow Ding in System Settings, Privacy & Security, Screen & System Audio Recording"
             }
@@ -235,15 +248,15 @@ public struct RecordingControlContent: Equatable, Sendable {
             } else if warnings.contains(.noMic) {
                 caption += " · No microphone found"
             }
-            return RecordingControlContent(action: .stop, buttonTitle: "Stop recording", caption: caption)
+            return RecordingControlContent(action: .stop, buttonTitle: "Stop transcribing", caption: caption)
         case .stopping:
             return plain("Finishing…")
         case .failed(let failure):
             let text: String
             switch failure {
             case .microphoneDenied: text = "Allow Ding to use the microphone in System Settings, then try again."
-            case .couldNotStart: text = "Ding could not start the recorder."
-            case .endedUnexpectedly: text = "The recording stopped unexpectedly. Its audio was deleted."
+            case .couldNotStart: text = "Ding could not start transcribing."
+            case .endedUnexpectedly: text = "Transcribing stopped unexpectedly. Its audio was deleted."
             }
             return target == nil ? plain(text) : record(text)
         }

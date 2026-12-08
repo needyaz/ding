@@ -30,6 +30,7 @@ enum Pref {
     static let controlReadRecordings = "controlReadRecordings"
     static let tellVoicesApart = "tellVoicesApart"
     static let checkWhoSpoke = "checkWhoSpoke"
+    static let autoTranscribe = "autoTranscribe"
     static let rememberNamedVoices = "rememberNamedVoices"
     static let rememberUnknownVoices = "rememberUnknownVoices"
 
@@ -64,6 +65,8 @@ enum Pref {
         /// On, but nothing runs until a voice model is present.
         static let tellVoicesApart = true
         static let checkWhoSpoke = CheckWhoSpoke.onlyWhenUnsure
+        /// Today's behaviour: transcribing starts by hand.
+        static let autoTranscribe = AutoTranscribe.never
         /// Remembering a voice needs the user's say-so first.
         static let rememberNamedVoices = false
         static let rememberUnknownVoices = false
@@ -97,6 +100,7 @@ enum Pref {
             controlReadRecordings: Default.controlReadRecordings,
             tellVoicesApart: Default.tellVoicesApart,
             checkWhoSpoke: Default.checkWhoSpoke.rawValue,
+            autoTranscribe: Default.autoTranscribe.rawValue,
             rememberNamedVoices: Default.rememberNamedVoices,
             rememberUnknownVoices: Default.rememberUnknownVoices,
         ]
@@ -157,6 +161,11 @@ enum Pref {
     static var checkWhoSpokeSetting: CheckWhoSpoke {
         get { CheckWhoSpoke(rawValue: defaults.string(forKey: checkWhoSpoke) ?? "") ?? Default.checkWhoSpoke }
         set { defaults.set(newValue.rawValue, forKey: checkWhoSpoke) }
+    }
+
+    static var autoTranscribeSetting: AutoTranscribe {
+        get { AutoTranscribe(rawValue: defaults.string(forKey: autoTranscribe) ?? "") ?? Default.autoTranscribe }
+        set { defaults.set(newValue.rawValue, forKey: autoTranscribe) }
     }
 
     /// Days shown in the dropdown, never fewer than one.

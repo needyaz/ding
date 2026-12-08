@@ -16,33 +16,33 @@ final class RecordingCaptionTests: DingCoreTestCase {
     }
 
     func testIdle() {
-        XCTAssertEqual(make(.idle, target: target), RecordingControlContent(action: .record, buttonTitle: "Record this meeting", caption: "Standup"))
-        XCTAssertEqual(make(.idle), RecordingControlContent(action: .none, buttonTitle: nil, caption: "Recording is available while a meeting is on."))
+        XCTAssertEqual(make(.idle, target: target), RecordingControlContent(action: .record, buttonTitle: "Transcribe this meeting", caption: "Standup"))
+        XCTAssertEqual(make(.idle), RecordingControlContent(action: .none, buttonTitle: nil, caption: "Transcribing is available while a meeting is on."))
     }
 
     func testStartingAndStopping() {
-        XCTAssertEqual(make(.starting, target: target).caption, "Starting the recorder…")
+        XCTAssertEqual(make(.starting, target: target).caption, "Starting to transcribe…")
         XCTAssertEqual(make(.stopping, target: target).caption, "Finishing…")
         XCTAssertEqual(make(.stopping, target: target).action, RecordingAction.none)
     }
 
     func testRecordingClockAndWarnings() {
-        XCTAssertEqual(make(.recording(since: now.addingTimeInterval(-5))).caption, "Recording 0:05")
-        XCTAssertEqual(make(.recording(since: now.addingTimeInterval(-5))).buttonTitle, "Stop recording")
-        XCTAssertEqual(make(.recording(since: now.addingTimeInterval(-3723))).caption, "Recording 1:02:03")
-        XCTAssertEqual(make(.recording(since: now), warnings: [.noSystemAudio]).caption, "Recording 0:00 · The call's sound is not being captured")
-        XCTAssertEqual(make(.recording(since: now), warnings: [.micRefused, .noMic]).caption, "Recording 0:00 · Ding may not use the microphone")
-        XCTAssertEqual(make(.recording(since: now), warnings: [.noMic]).caption, "Recording 0:00 · No microphone found")
+        XCTAssertEqual(make(.recording(since: now.addingTimeInterval(-5))).caption, "Transcribing 0:05")
+        XCTAssertEqual(make(.recording(since: now.addingTimeInterval(-5))).buttonTitle, "Stop transcribing")
+        XCTAssertEqual(make(.recording(since: now.addingTimeInterval(-3723))).caption, "Transcribing 1:02:03")
+        XCTAssertEqual(make(.recording(since: now), warnings: [.noSystemAudio]).caption, "Transcribing 0:00 · The call's sound is not being captured")
+        XCTAssertEqual(make(.recording(since: now), warnings: [.micRefused, .noMic]).caption, "Transcribing 0:00 · Ding may not use the microphone")
+        XCTAssertEqual(make(.recording(since: now), warnings: [.noMic]).caption, "Transcribing 0:00 · No microphone found")
     }
 
     func testFailures() {
         XCTAssertEqual(make(.failed(.microphoneDenied), target: target),
-                       RecordingControlContent(action: .record, buttonTitle: "Record this meeting",
+                       RecordingControlContent(action: .record, buttonTitle: "Transcribe this meeting",
                                                caption: "Allow Ding to use the microphone in System Settings, then try again."))
-        XCTAssertEqual(make(.failed(.couldNotStart), target: target).caption, "Ding could not start the recorder.")
+        XCTAssertEqual(make(.failed(.couldNotStart), target: target).caption, "Ding could not start transcribing.")
         let none = make(.failed(.endedUnexpectedly))
         XCTAssertEqual(none.action, RecordingAction.none)
         XCTAssertNil(none.buttonTitle)
-        XCTAssertEqual(none.caption, "The recording stopped unexpectedly. Its audio was deleted.")
+        XCTAssertEqual(none.caption, "Transcribing stopped unexpectedly. Its audio was deleted.")
     }
 }

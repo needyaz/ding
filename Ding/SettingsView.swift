@@ -257,9 +257,11 @@ struct ServiceOpenPicker: View {
 struct NotesTab: View {
     /// The labels the tab renders from.
     static let rows = ["Tell voices apart", "Check who spoke"]
+    static let autoTranscribeLabel = "Transcribe meetings automatically"
 
     /// The remember switches are shown when there is a service to ask.
     var voiceMemory: VoiceMemoryService?
+    @AppStorage(Pref.autoTranscribe) private var autoTranscribe = Pref.Default.autoTranscribe.rawValue
     @AppStorage(Pref.tellVoicesApart) private var tellVoicesApart = Pref.Default.tellVoicesApart
     @AppStorage(Pref.checkWhoSpoke) private var checkWhoSpoke = Pref.Default.checkWhoSpoke.rawValue
 
@@ -267,6 +269,9 @@ struct NotesTab: View {
 
     var body: some View {
         Form {
+            Picker(Self.autoTranscribeLabel, selection: $autoTranscribe) {
+                ForEach(AutoTranscribe.allCases, id: \.rawValue) { Text($0.title).tag($0.rawValue) }
+            }
             Toggle(Self.rows[0], isOn: $tellVoicesApart)
             Picker(Self.rows[1], selection: $checkWhoSpoke) {
                 ForEach(CheckWhoSpoke.allCases, id: \.rawValue) { Text($0.title).tag($0.rawValue) }

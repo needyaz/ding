@@ -86,7 +86,7 @@ final class SherpaVoiceEmbedder: VoiceEmbedding, @unchecked Sendable {
         }
         SherpaOnnxOnlineStreamInputFinished(stream)
         guard SherpaOnnxSpeakerEmbeddingExtractorIsReady(extractor, stream) != 0 else {
-            throw Failure(description: "The recording is too short for a voice print.")
+            throw Failure(description: "The audio is too short for a voice print.")
         }
         guard let raw = SherpaOnnxSpeakerEmbeddingExtractorComputeEmbedding(extractor, stream) else {
             throw Failure(description: "The voice model made no voice print.")

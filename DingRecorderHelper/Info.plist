@@ -19,8 +19,8 @@
 	<key>LSMinimumSystemVersion</key>
 	<string>14.4</string>
 	<key>NSAudioCaptureUsageDescription</key>
-	<string>Ding records all the sound your Mac plays while you record a meeting, including other apps, so it can write down what others say. Nothing leaves your Mac.</string>
+	<string>Ding captures all the sound your Mac plays while you transcribe a meeting, including other apps, so it can write down what others say. Nothing leaves your Mac.</string>
 	<key>NSMicrophoneUsageDescription</key>
-	<string>Ding records your voice in the meetings you choose to record, so it can write the transcript. Nothing leaves your Mac.</string>
+	<string>Ding captures your voice in the meetings you transcribe, so it can write the transcript. Nothing leaves your Mac.</string>
 </dict>
 </plist>

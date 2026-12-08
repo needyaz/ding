@@ -62,7 +62,7 @@ final class MeetingRecorderCallSoundTests: XCTestCase {
         let recorder = startRecording()
         silence("them", seconds: 0..<30)
         XCTAssertTrue(recorder.warnings.contains(.noCallSound))
-        XCTAssertEqual(caption(recorder)?.hasPrefix("Recording 0:"), true)
+        XCTAssertEqual(caption(recorder)?.hasPrefix("Transcribing 0:"), true)
         XCTAssertTrue(caption(recorder)?.contains(" · " + notice) == true, caption(recorder) ?? "no caption")
     }
 

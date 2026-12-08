@@ -4,6 +4,8 @@ import DingCore
 /// The recorded meetings on the left and the selected one's transcript on the right. All wording comes from
 /// `MeetingsWindowContent`.
 struct MeetingsView: View {
+    static let transcribingLabel = "Transcribing"
+
     let model: AppModel
 
     private static let dateFormatter: DateFormatter = {
@@ -26,7 +28,7 @@ struct MeetingsView: View {
                         HStack {
                             Text(row.title).font(.headline).lineLimit(1)
                             if row.isRecording {
-                                Text("Recording").font(.caption.weight(.semibold)).foregroundStyle(.red)
+                                Text(Self.transcribingLabel).font(.caption.weight(.semibold)).foregroundStyle(.red)
                             }
                         }
                         Text("\(row.dateLine) · \(row.length)").font(.caption).foregroundStyle(.secondary)

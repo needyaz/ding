@@ -15,7 +15,7 @@ final class MeetingsWindowContentTests: DingCoreTestCase {
 
     func testNoMeetings() {
         let content = make([])
-        XCTAssertEqual(content.emptyListText, "No recorded meetings yet.")
+        XCTAssertEqual(content.emptyListText, "No transcribed meetings yet.")
         XCTAssertEqual(content.detailText, "Select a meeting.")
         XCTAssertTrue(content.rows.isEmpty)
     }
