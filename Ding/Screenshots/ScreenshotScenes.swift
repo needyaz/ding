@@ -52,8 +52,8 @@ struct ScreenshotScene {
             ScreenshotScene(name: "06_ai-access", view: AnyView(
                 ShotLayout(
                     caption: "Works with your AI assistant.",
-                    subtitle: "Optional and off by default. It never sees notes, attendees or meeting links."
-                ) { preferences(.aiAccess, height: 610) }
+                    subtitle: "Optional and off by default. It never sees notes or meeting links."
+                ) { preferences(.aiAccess, height: 680) }
             )),
         ]
     }

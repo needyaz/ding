@@ -52,6 +52,8 @@ public enum ControlMethod: String, CaseIterable, Codable, Sendable {
     case getNextMeeting = "get_next_meeting"
     case listMeetings = "list_meetings"
     case openMeeting = "open_meeting"
+    case listRecordedMeetings = "list_recorded_meetings"
+    case getRecordedMeeting = "get_recorded_meeting"
 }
 
 public struct ControlRequest: Codable, Equatable, Sendable {

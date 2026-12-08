@@ -27,7 +27,8 @@ extension AppModel {
     /// A model wired to fakes: no EventKit, no notification center.
     static func test(calendar: CalendarSource? = nil, notifier: NotificationScheduling? = nil, recorder: MeetingRecorder? = nil,
                      speech: SpeechTranscribing? = nil, meetings: MeetingsModel? = nil, voices: MeetingVoices? = nil,
-                     checkNotifier: CheckNotifier? = nil, voiceMemory: VoiceMemoryService? = nil) -> AppModel {
+                     checkNotifier: CheckNotifier? = nil, voiceMemory: VoiceMemoryService? = nil,
+                     recordedMeetings: (() -> [RecordedMeeting])? = nil) -> AppModel {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("DingTests-\(UUID().uuidString)", isDirectory: true)
         let speech = speech ?? FakeSpeechTranscriber()
         let recorder = recorder ?? MeetingRecorder(launcher: FakeRecorderLauncher(), root: root, speech: speech)
@@ -40,7 +41,8 @@ extension AppModel {
                              checkNotifier: checkNotifier ?? CheckNotifier(notifier: FakeCheckNotifier(),
                                                                            setting: { Pref.checkWhoSpokeSetting }),
                              voiceMemory: voiceMemory ?? VoiceMemoryService(store: InMemoryVoiceStore(), access: FakeMeetingVoiceAccess(),
-                                                                            preferences: Preferences()))
+                                                                            preferences: Preferences()),
+                             recordedMeetings: recordedMeetings)  // nil: the real closure, over this model's own meetings
         model.presentMeetings = {}
         model.startsControlServer = false  // the socket belongs to the real app
         return model

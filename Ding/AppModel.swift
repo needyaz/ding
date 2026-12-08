@@ -48,6 +48,8 @@ final class AppModel {
     let voices: MeetingVoices
     let voiceMemory: VoiceMemoryService
     let checkNotifier: CheckNotifier
+    /// The stored meetings with their speakers, for assistants the user has allowed to read them.
+    @ObservationIgnored private(set) var recordedMeetings: () -> [RecordedMeeting] = { [] }
     /// The meeting whose "Check who spoke" sheet is open.
     var checkSheetMeetingID: String?
     @ObservationIgnored var presentMeetings: () -> Void = {}
@@ -63,7 +65,8 @@ final class AppModel {
 
     init(calendar: CalendarSource? = nil, notifier: NotificationScheduling? = nil, recorder: MeetingRecorder? = nil,
          meetings: MeetingsModel? = nil, speech: SpeechTranscribing? = nil, voices: MeetingVoices? = nil,
-         checkNotifier: CheckNotifier? = nil, voiceMemory: VoiceMemoryService? = nil) {
+         checkNotifier: CheckNotifier? = nil, voiceMemory: VoiceMemoryService? = nil,
+         recordedMeetings: (() -> [RecordedMeeting])? = nil) {
         let version = ProcessInfo.processInfo.operatingSystemVersion
         #if arch(arm64)
         let appleSilicon = true
@@ -114,6 +117,10 @@ final class AppModel {
         }
         self.meetings.rememberedMatches = { [weak self] lines in self?.rememberedMatches(in: lines) ?? [:] }
         self.voiceMemory.housekeeping()
+        self.recordedMeetings = recordedMeetings ?? { [weak self] in
+            guard let self else { return [] }
+            return self.meetings.records.map { RecordedMeeting(record: $0, speakers: self.speakers(meetingID: $0.id)) }
+        }
         watchRecording()
     }
 
@@ -252,7 +259,8 @@ final class AppModel {
             events: { [weak self] in self?.visibleEvents ?? [] },
             access: { [weak self] in self?.access ?? .notDetermined },
             permissions: { Pref.controlPermissions },
-            join: { [weak self] in self?.join($0) }
+            join: { [weak self] in self?.join($0) },
+            recordings: { [weak self] in self?.recordedMeetings() ?? [] }
         ))
     }
 

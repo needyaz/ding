@@ -4,6 +4,20 @@ import DingCore
 
 enum SettingsTab: String, CaseIterable {
     case general, calendars, meetings, notifications, shortcuts, aiAccess, voices, notes
+
+    /// The tab item's label.
+    var title: String {
+        switch self {
+        case .general: "General"
+        case .calendars: "Calendars"
+        case .meetings: "Meetings"
+        case .notifications: "Notifications"
+        case .shortcuts: "Shortcuts"
+        case .aiAccess: "AI Access"
+        case .voices: "Voices"
+        case .notes: "Notes"
+        }
+    }
 }
 
 struct SettingsView: View {
@@ -48,7 +62,7 @@ struct SettingsView: View {
                 .tabItem { Label("Shortcuts", systemImage: "keyboard") }
                 .tag(SettingsTab.shortcuts)
             assistantsTab
-                .tabItem { Label("AI Access", systemImage: "sparkles") }
+                .tabItem { Label(SettingsTab.aiAccess.title, systemImage: "sparkles") }
                 .tag(SettingsTab.aiAccess)
             VoicesSettingsView(service: model.voiceMemory)
                 .tabItem { Label("Voices", systemImage: "waveform") }

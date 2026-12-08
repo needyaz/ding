@@ -1,7 +1,8 @@
 import Foundation
 
 // What an AI assistant (any client of the control surface) can see and do. Pure logic: the app feeds it events.
-// Privacy is by construction: a summary has no field for notes, attendees, locations or meeting links.
+// Privacy is by construction: a schedule summary has no field for notes, attendees, locations or meeting links;
+// recorded meetings carry invitees and transcripts and are reachable only through the separate recordings switch.
 
 /// One meeting as shared with a client.
 public struct MeetingSummary: Codable, Equatable, Sendable {
@@ -53,14 +54,16 @@ public struct MeetingList: Codable, Equatable, Sendable {
     public var truncated: Bool
 }
 
-/// What the user has allowed. Both default to off.
+/// What the user has allowed. All default to off.
 public struct ControlPermissions: Equatable, Sendable {
     public var canReadSchedule: Bool
     public var canOpenMeetings: Bool
+    public var canReadRecordings: Bool
 
-    public init(canReadSchedule: Bool = false, canOpenMeetings: Bool = false) {
+    public init(canReadSchedule: Bool = false, canOpenMeetings: Bool = false, canReadRecordings: Bool = false) {
         self.canReadSchedule = canReadSchedule
         self.canOpenMeetings = canOpenMeetings
+        self.canReadRecordings = canReadRecordings
     }
 }
 
@@ -75,6 +78,8 @@ public enum ControlFailure: Error, Equatable, Sendable {
     case cannotOpen
     case tooFast
     case invalidArgument(String)
+    case recordingsAccessOff
+    case recordingNotFound(String)
 
     /// A short, stable code for clients that want to branch on it.
     public var code: String {
@@ -87,6 +92,8 @@ public enum ControlFailure: Error, Equatable, Sendable {
         case .cannotOpen: "cannot_open"
         case .tooFast: "too_fast"
         case .invalidArgument: "invalid_argument"
+        case .recordingsAccessOff: "recordings_access_off"
+        case .recordingNotFound: "recording_not_found"
         }
     }
 
@@ -108,6 +115,10 @@ public enum ControlFailure: Error, Equatable, Sendable {
             "A meeting was opened a moment ago. Wait a few seconds, and only open another if the user asks."
         case .invalidArgument(let detail):
             detail
+        case .recordingsAccessOff:
+            "The user hasn't allowed AI assistants to read their recorded meetings. They can turn it on in Ding → Preferences → AI Access."
+        case .recordingNotFound(let id):
+            "There's no recorded meeting with id \"\(id)\". Use list_recorded_meetings to get a current id."
         }
     }
 }

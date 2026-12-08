@@ -27,6 +27,7 @@ enum Pref {
     static let alertUnconfirmed = "alertUnconfirmed"
     static let controlReadSchedule = "controlReadSchedule"
     static let controlOpenMeetings = "controlOpenMeetings"
+    static let controlReadRecordings = "controlReadRecordings"
     static let tellVoicesApart = "tellVoicesApart"
     static let checkWhoSpoke = "checkWhoSpoke"
     static let rememberNamedVoices = "rememberNamedVoices"
@@ -59,6 +60,7 @@ enum Pref {
         /// An assistant can do nothing until the user turns it on.
         static let controlReadSchedule = false
         static let controlOpenMeetings = false
+        static let controlReadRecordings = false
         /// On, but nothing runs until a voice model is present.
         static let tellVoicesApart = true
         static let checkWhoSpoke = CheckWhoSpoke.onlyWhenUnsure
@@ -92,6 +94,7 @@ enum Pref {
             alertUnconfirmed: Default.alertUnconfirmed,
             controlReadSchedule: Default.controlReadSchedule,
             controlOpenMeetings: Default.controlOpenMeetings,
+            controlReadRecordings: Default.controlReadRecordings,
             tellVoicesApart: Default.tellVoicesApart,
             checkWhoSpoke: Default.checkWhoSpoke.rawValue,
             rememberNamedVoices: Default.rememberNamedVoices,
@@ -146,7 +149,8 @@ enum Pref {
     static var controlPermissions: ControlPermissions {
         ControlPermissions(
             canReadSchedule: defaults.bool(forKey: controlReadSchedule),
-            canOpenMeetings: defaults.bool(forKey: controlOpenMeetings)
+            canOpenMeetings: defaults.bool(forKey: controlOpenMeetings),
+            canReadRecordings: defaults.bool(forKey: controlReadRecordings)
         )
     }
 

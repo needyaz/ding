@@ -49,7 +49,7 @@ final class JSONValueTests: XCTestCase {
 
 final class ControlMessageTests: XCTestCase {
     func testMethodNamesAreTheToolNames() {
-        XCTAssertEqual(ControlMethod.allCases.map(\.rawValue), ["get_next_meeting", "list_meetings", "open_meeting"])
+        XCTAssertEqual(ControlMethod.allCases.map(\.rawValue), ["get_next_meeting", "list_meetings", "open_meeting", "list_recorded_meetings", "get_recorded_meeting"])
         XCTAssertEqual(ControlMethod(rawValue: "open_meeting"), .openMeeting)
         XCTAssertNil(ControlMethod(rawValue: "delete_everything"))
     }
