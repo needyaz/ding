@@ -26,7 +26,52 @@ final class OffLoginItem: LoginItemService {
     func unregister() throws {}
 }
 
+/// Keeps remembered voices in memory only, so screenshot mode never reads or writes the app's container.
+@MainActor
+final class ScreenshotVoiceStore: VoiceStoring {
+    func load() -> VoiceLibrary { VoiceLibrary() }
+    func save(_ library: VoiceLibrary) throws {}
+    func erase() throws {}
+}
+
+/// Voice work that finds nothing and does nothing.
+@MainActor
+final class ScreenshotVoiceLines: VoiceStore {
+    func themLines() -> [VoiceLine] { [] }
+    func prints(lineID: String) -> [VoicePrint]? { nil }
+    func setPrints(_ prints: [VoicePrint], lineID: String) throws {}
+    func setSpeakerNumber(_ number: Int?, lineID: String) throws {}
+}
+
+final class ScreenshotThemAudio: ThemAudioSource {
+    func samples(startMs: Int, endMs: Int) -> [Float]? { nil }
+}
+
 enum ScreenshotFixtures {
+    /// A finished meeting from earlier the same day, with a transcript in three voices: You, Priya and Marcus.
+    static let recordedMeeting = MeetingRecord(
+        id: "shots-product-sync", eventID: "shots-product-sync", title: "Product sync",
+        start: at(day: 0, hour: 9, minute: 0), end: at(day: 0, hour: 9, minute: 30),
+        invitees: [
+            Invitee(name: "Priya Shah", email: "priya@example.com"),
+            Invitee(name: "Marcus Lee", email: "marcus@example.com"),
+        ],
+        calendarTitle: "Work", service: "Google Meet",
+        lines: [
+            TranscriptLine(startMs: 4_000, endMs: 9_000, track: .me, text: "Thanks for joining. Let's start with where the launch stands."),
+            TranscriptLine(startMs: 11_000, endMs: 19_000, track: .them, text: "Design is done and the build is in review. I expect sign-off by Thursday.", speakerID: "priya"),
+            TranscriptLine(startMs: 21_000, endMs: 28_000, track: .them, text: "On my side the release notes are drafted. I only need the final screenshots.", speakerID: "marcus"),
+            TranscriptLine(startMs: 30_000, endMs: 35_000, track: .me, text: "Great. I'll send those over this afternoon."),
+            TranscriptLine(startMs: 37_000, endMs: 44_000, track: .them, text: "Then we can ship on Friday, as long as nothing comes back from review.", speakerID: "priya"),
+            TranscriptLine(startMs: 46_000, endMs: 51_000, track: .them, text: "Sounds good to me. I'll watch the queue.", speakerID: "marcus"),
+        ],
+        isFinal: true,
+        speakers: [
+            .voice(id: "me", isMe: true),
+            .voice(id: "priya", name: "Priya Shah"),
+            .voice(id: "marcus", name: "Marcus Lee"),
+        ])
+
     /// Tuesday 3 November 2026, 9:48 AM in the machine's time zone: Team standup is 12 minutes away.
     static let now = at(day: 0, hour: 9, minute: 48)
 

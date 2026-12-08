@@ -55,6 +55,15 @@ struct ScreenshotScene {
                     subtitle: "Optional and off by default. It never sees notes or meeting links."
                 ) { preferences(.aiAccess, height: 680) }
             )),
+            ScreenshotScene(name: "07_meeting-notes", view: AnyView(
+                ShotLayout(
+                    caption: "Notes from every meeting.",
+                    subtitle: "A transcript that marks what you said and tells the other voices apart."
+                ) {
+                    MacWindow(title: "Meetings") { MeetingsView(model: model).frame(width: 720, height: 560) }
+                        .fixedSize()
+                }
+            )),
         ]
     }
 }

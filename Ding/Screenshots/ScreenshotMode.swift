@@ -31,6 +31,26 @@ enum ScreenshotMode {
         URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("shots", isDirectory: true)
     }
 
+    /// The model every scene is drawn from: fixture data only, and every dependency that would touch the system or
+    /// the disk replaced by an inert one. It is never started.
+    static func makeModel() -> AppModel {
+        let meetings = MeetingsModel(store: MeetingStore(root: nil))
+        meetings.upsert(ScreenshotFixtures.recordedMeeting, persist: false)
+        meetings.selectedID = ScreenshotFixtures.recordedMeeting.id
+        let recorder = MeetingRecorder(launcher: InertRecorderLauncher(), root: nil, speech: nil)
+        let voices = MeetingVoices(embedder: { nil }, audio: ScreenshotThemAudio(), isEnabled: { false }, store: ScreenshotVoiceLines())
+        let model = AppModel(
+            calendar: ScreenshotCalendar(), notifier: SilentNotifier(), recorder: recorder, meetings: meetings,
+            voices: voices, checkNotifier: CheckNotifier(notifier: InertCheckNotifier(), setting: { Pref.checkWhoSpokeSetting }),
+            voiceMemory: VoiceMemoryService(store: ScreenshotVoiceStore(), access: meetings, preferences: Preferences()))
+        model.startsControlServer = false
+        model.access = .granted
+        model.now = ScreenshotFixtures.now
+        model.events = ScreenshotFixtures.events
+        model.accounts = ScreenshotFixtures.accounts
+        return model
+    }
+
     static func run() {
         waitUntilActive()
         let defaults = ScreenshotFixtures.makeDefaults()
@@ -38,12 +58,7 @@ enum ScreenshotMode {
         LaunchAtLogin.service = OffLoginItem()
         NSApp.appearance = NSAppearance(named: .aqua)
 
-        let model = AppModel(calendar: ScreenshotCalendar(), notifier: SilentNotifier())
-        model.startsControlServer = false
-        model.access = .granted
-        model.now = ScreenshotFixtures.now
-        model.events = ScreenshotFixtures.events
-        model.accounts = ScreenshotFixtures.accounts
+        let model = makeModel()
 
         let directory = outputDirectory
         try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)

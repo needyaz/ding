@@ -45,13 +45,31 @@ final class ScreenshotTests: XCTestCase {
 
     func testScenesHaveOrderedUniqueFileNames() {
         let names = ScreenshotScene.all(model: AppModel.test()).map(\.name)
-        XCTAssertEqual(names.count, 6)
+        XCTAssertEqual(names.count, 7)
+        XCTAssertEqual(names.last, "07_meeting-notes")
         XCTAssertEqual(Set(names).count, names.count)
         XCTAssertEqual(names, names.sorted(), "the store shows them in file-name order")
         for (index, name) in names.enumerated() {
             XCTAssertTrue(name.hasPrefix(String(format: "%02d_", index + 1)), name)
             XCTAssertNotNil(name.wholeMatch(of: /\d\d_[a-z-]+/), name)
         }
+    }
+
+    func testMeetingNotesSceneShowsAFixtureTranscriptWithYouAndTwoOthers() throws {
+        let model = ScreenshotMode.makeModel()
+        XCTAssertEqual(model.meetings.records, [ScreenshotFixtures.recordedMeeting])
+        XCTAssertEqual(model.meetings.selectedID, ScreenshotFixtures.recordedMeeting.id)
+        XCTAssertNil(model.recorder.current)
+        XCTAssertFalse(model.voiceMemory.store is FileVoiceStore)
+        XCTAssertTrue(model.voiceMemory.library.voices.isEmpty)
+        let lines = model.meetings.content().transcriptLines
+        XCTAssertTrue(lines.contains { $0.speaker.isMe && $0.speaker.label == "You" })
+        let others = Set(lines.filter { !$0.speaker.isMe }.compactMap(\.speaker.name))
+        XCTAssertEqual(others, ["Priya Shah", "Marcus Lee"])
+        let scene = ScreenshotScene.all(model: model).first { $0.name == "07_meeting-notes" }
+        XCTAssertNotNil(scene)
+        guard let scene else { return }
+        XCTAssertNotNil(ScreenshotMode.render(scene.view))
     }
 
     func testEveryTabCanBeShown() {
