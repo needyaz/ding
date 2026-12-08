@@ -327,20 +327,6 @@ func micDevice(uid: String) -> AudioObjectID? {
   return dev
 }
 
-/// The system's own answer for "System Audio Recording": 0 allowed, 1 denied, 2 not asked yet (or unknown)
-func audioCapturePermission() -> Int {
-  typealias Preflight = @convention(c) (CFString, CFDictionary?) -> Int
-  guard let h = dlopen("/System/Library/PrivateFrameworks/TCC.framework/Versions/A/TCC", RTLD_NOW),
-        let sym = dlsym(h, "TCCAccessPreflight") else { return 2 }
-  return unsafeBitCast(sym, to: Preflight.self)("kTCCServiceAudioCapture" as CFString, nil)
-}
-func requestAudioCapture(_ done: @escaping (Bool) -> Void) {
-  typealias Request = @convention(c) (CFString, CFDictionary?, @escaping @convention(block) (Bool) -> Void) -> Void
-  guard let h = dlopen("/System/Library/PrivateFrameworks/TCC.framework/Versions/A/TCC", RTLD_NOW),
-        let sym = dlsym(h, "TCCAccessRequest") else { return done(true) }
-  unsafeBitCast(sym, to: Request.self)("kTCCServiceAudioCapture" as CFString, nil, done)
-}
-
 // MARK: the computer's sound
 
 final class SystemAudio {
@@ -681,7 +667,7 @@ final class Recorder {
   var mic: Mic!, sys: SystemAudio!
   var micMuted = args.contains("--mic-muted")
   var micFrom: Double?
-  var paused = false, finishing = false, sysAllowed = true
+  var paused = false, finishing = false
   var timer: DispatchSourceTimer?
   var micRebuild: DispatchWorkItem?, sysRebuild: DispatchWorkItem?
   /// mic starts that failed in a row (retryMic)
@@ -777,18 +763,8 @@ final class Recorder {
   }
 
   func startSystem() {
-    switch audioCapturePermission() {
-    case 1: sysAllowed = false
-    case 0: break
-    default:
-      // first time: the system asks; the mic keeps recording meanwhile
-      requestAudioCapture { ok in work.async {
-        if !ok { self.sysAllowed = false; send(["t": "warn", "code": "no-system-audio"]); return }
-        if !self.finishing && !self.sys.start() { send(["t": "warn", "code": "no-system-audio"]) }
-      } }
-      return
-    }
-    if !sysAllowed || !sys.start() { send(["t": "warn", "code": "no-system-audio"]) }
+    // the first start asks the user (NSAudioCaptureUsageDescription); the mic keeps recording meanwhile
+    if !sys.start() { send(["t": "warn", "code": "no-system-audio"]) }
   }
 
   func listen(_ sel: AudioObjectPropertySelector, _ fn: @escaping () -> Void) {
@@ -800,7 +776,7 @@ final class Recorder {
   func rebuildSystem() {
     sysRebuild?.cancel()
     let item = DispatchWorkItem { [unowned self] in
-      guard !self.finishing, self.sysAllowed else { return }
+      guard !self.finishing else { return }
       self.sys.stop(); self.them.resync()
       if !self.sys.start() { send(["t": "warn", "code": "no-system-audio"]) }
       send(["t": "warn", "code": "device-changed"])

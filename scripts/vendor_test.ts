@@ -19,15 +19,18 @@ function target(yml: string, name: string): string {
   return out.join("\n");
 }
 
-Deno.test("the pin names the Yogurt commit and matches the copied file", async () => {
+Deno.test("the pin names the Yogurt commit, both hashes and the local change", async () => {
   const lines = (await read("Vendor/yogurt/PIN")).replace(/\n$/, "").split("\n");
-  assertEquals(lines.map((l) => l.split(": ")[0]), ["project", "commit", "file", "sha256", "changes"]);
+  assertEquals(lines.map((l) => l.split(": ")[0]), ["project", "commit", "file", "sha256", "upstream_sha256", "changes"]);
   const value = (i: number) => lines[i].slice(lines[i].indexOf(": ") + 2);
   assertMatch(value(1), /^[0-9a-f]{40}$/);
   assert(value(1).startsWith("8826a07"));
-  assertEquals(value(4), "none");
+  assertEquals(value(4), "09bf133a171644ddd77b703a32e636f8fc9c5b330b4fab3bbfb11b6c221744df");
+  assertMatch(value(3), /^[0-9a-f]{64}$/);
   const bytes = await Deno.readFile(path("Vendor/yogurt/yogurt-audio/main.swift"));
   assertEquals(value(3), await hex(bytes));
+  assertMatch(value(5), /\S/);
+  assertFalse(value(5) === "none");
 });
 
 Deno.test("the licence is Yogurt's MIT licence and ships unchanged", async () => {

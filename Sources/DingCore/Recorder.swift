@@ -6,7 +6,28 @@ public enum RecorderWarning: Equatable, Hashable, Sendable {
     case noSystemAudio, deviceChanged, noMic, micGone
     /// Set by the app from the recorder's error line, not by the parser.
     case micRefused
+    /// Set by the app from the received sound (`CallSoundWatch`), not by the parser.
+    case noCallSound
     case other(String)
+}
+
+/// Judges from the received sound alone whether the call has been silent: the other side's track has not had a
+/// non-zero sample, while the sound received has reached the limit of meeting time.
+public struct CallSoundWatch: Equatable, Sendable {
+    public static let limitMs = 30_000
+
+    private var endMs = 0
+    private var heard = false
+
+    public init() {}
+
+    public mutating func feed(_ chunk: PcmChunk) {
+        endMs = max(endMs, chunk.startMs + chunk.samples.count * 1000 / 16000)
+        if chunk.track == .them, chunk.samples.contains(where: { $0 != 0 }) { heard = true }
+    }
+
+    /// True once the sound received has reached the limit and the other side has said nothing; it never comes back after it was false.
+    public var isSilent: Bool { !heard && endMs >= Self.limitMs }
 }
 
 public enum RecorderFrame: Equatable, Sendable {
@@ -205,6 +226,9 @@ public struct RecordingControlContent: Equatable, Sendable {
             return plain("Starting the recorder…")
         case .recording(let since):
             var caption = "Recording " + clock(now.timeIntervalSince(since))
+            if warnings.contains(.noCallSound), !warnings.contains(.noSystemAudio) {
+                caption += " · No sound from the call yet. If others are talking, allow Ding in System Settings, Privacy & Security, Screen & System Audio Recording"
+            }
             if warnings.contains(.noSystemAudio) { caption += " · The call's sound is not being captured" }
             if warnings.contains(.micRefused) {
                 caption += " · Ding may not use the microphone"

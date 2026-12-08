@@ -29,6 +29,7 @@ final class MeetingRecorder {
         var process: RecorderProcess?
         var parser = RecorderFrameParser()
         var sawMicRefusal = false
+        var callSound = CallSoundWatch()
         var stopSent = false
         var stoppedAt: Date?
         /// No more sound is taken: the recording is over.
@@ -302,6 +303,7 @@ final class MeetingRecorder {
     private func received(_ data: Data, from run: Run) {
         let frames = run.parser.feed(data)
         let chunks = run.parser.takeChunks()
+        for chunk in chunks { run.callSound.feed(chunk) }
         if !run.finished, speech != nil, run.record?.speechNote == nil {
             for chunk in chunks {
                 if run.opened {
@@ -311,9 +313,13 @@ final class MeetingRecorder {
                 }
             }
         }
-        guard run === self.run, !run.finished, !frames.isEmpty else { return }
-        if phase == .starting { phase = .recording(since: now()) }
-        for case .warning(let warning) in frames { warnings.insert(warning) }
+        guard run === self.run, !run.finished else { return }
+        if !frames.isEmpty {
+            if phase == .starting { phase = .recording(since: now()) }
+            for case .warning(let warning) in frames { warnings.insert(warning) }
+        }
+        // Judged on every output, since sound can arrive in a write of its own, after its header.
+        if run.callSound.isSilent { warnings.insert(.noCallSound) } else { warnings.remove(.noCallSound) }
     }
 
     private func errorLine(_ line: String, from run: Run) {

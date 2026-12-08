@@ -86,7 +86,7 @@ targets:
         ITSAppUsesNonExemptEncryption: false
         DingAppGroup: $(TeamIdentifierPrefix)$(DING_BUNDLE_ID)
         NSMicrophoneUsageDescription: Ding records your voice in the meetings you choose to record, so it can write the transcript. Nothing leaves your Mac.
-        NSAudioCaptureUsageDescription: Ding records the sound of the calls you choose to record, so it can write down what others say. Nothing leaves your Mac.
+        NSAudioCaptureUsageDescription: Ding records all the sound your Mac plays while you record a meeting, including other apps, so it can write down what others say. Nothing leaves your Mac.
         NSSpeechRecognitionUsageDescription: 'Ding turns the meetings you record into text on your Mac, using Apple''s speech recognition. Nothing leaves your Mac.'
     entitlements:
       path: Ding/Ding.entitlements
@@ -175,7 +175,7 @@ targets:
         LSMinimumSystemVersion: "14.4"
         DingAppGroup: $(TeamIdentifierPrefix)$(DING_BUNDLE_ID)
         NSMicrophoneUsageDescription: Ding records your voice in the meetings you choose to record, so it can write the transcript. Nothing leaves your Mac.
-        NSAudioCaptureUsageDescription: Ding records the sound of the calls you choose to record, so it can write down what others say. Nothing leaves your Mac.
+        NSAudioCaptureUsageDescription: Ding records all the sound your Mac plays while you record a meeting, including other apps, so it can write down what others say. Nothing leaves your Mac.
     entitlements:
       path: DingAudioHelper/DingAudio.entitlements
       properties:
@@ -205,7 +205,7 @@ targets:
         CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         LSMinimumSystemVersion: "14.4"
         NSMicrophoneUsageDescription: Ding records your voice in the meetings you choose to record, so it can write the transcript. Nothing leaves your Mac.
-        NSAudioCaptureUsageDescription: Ding records the sound of the calls you choose to record, so it can write down what others say. Nothing leaves your Mac.
+        NSAudioCaptureUsageDescription: Ding records all the sound your Mac plays while you record a meeting, including other apps, so it can write down what others say. Nothing leaves your Mac.
     entitlements:
       path: DingRecorderHelper/DingRecorder.entitlements
       properties:

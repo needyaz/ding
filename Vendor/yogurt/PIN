@@ -1,5 +1,6 @@
 project: Yogurt (Frigade), MIT licence
 commit: 8826a075ab3e9701f807e28459b2958e00559759
 file: app/native/yogurt-audio/main.swift
-sha256: 09bf133a171644ddd77b703a32e636f8fc9c5b330b4fab3bbfb11b6c221744df
-changes: none
+sha256: f38303cef5f83c667ba0abca958069a49d8a5e71db8c9a34c2fdc45278e996ee
+upstream_sha256: 09bf133a171644ddd77b703a32e636f8fc9c5b330b4fab3bbfb11b6c221744df
+changes: local: removed the use of the private TCC framework; system audio starts the tap directly
