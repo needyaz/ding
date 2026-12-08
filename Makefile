@@ -192,6 +192,57 @@ deliver-macos:
 	  { echo "✗ RELEASE_BUILD is $(RELEASE_BUILD) but the commit count is $$n: nothing was built"; exit 1; }
 	@$(MAKE) --no-print-directory BOX_NAME=prod-build _deliver-macos
 
+# The two goals below are for the factory, on the signing machine and in a clean clone of one commit. Neither pulls,
+# pushes or resets, and both work with settings given on the command line only (no make/local.mk).
+RELEASE_VERSION  ?=
+RELEASE_ARTIFACT ?= build/direct/Ding-$(RELEASE_VERSION).zip
+STORE_ACTION     ?=
+STORE_DRY        ?=
+DIRECT_DIR       := build/direct
+DIRECT_APP       := $(DIRECT_DIR)/export/$(APP_NAME).app
+DIRECT_AUTH      := -authenticationKeyPath $(ASC_KEY_FILEPATH) -authenticationKeyID $(ASC_KEY_ID) -authenticationKeyIssuerID $(ASC_ISSUER_ID)
+
+# Build the Developer ID-signed, notarized, stapled Ding of the checked-out commit and zip it to RELEASE_ARTIFACT.
+# It publishes nothing.
+.PHONY: download-macos
+## [Release] Build the checked-out commit as a notarized download zip at RELEASE_ARTIFACT (signing machine only; publishes nothing)
+download-macos:
+	@test -n "$(RELEASE_KIT)" || { echo "✗ download-macos runs on the signing machine only (RELEASE_KIT is empty)"; exit 1; }
+	@n=$$(git rev-list --count HEAD); test "$(RELEASE_BUILD)" = "$$n" || \
+	  { echo "✗ RELEASE_BUILD is $(RELEASE_BUILD) but the commit count is $$n: nothing was built"; exit 1; }
+	@test -n "$(RELEASE_VERSION)" || { echo "✗ RELEASE_VERSION is empty: nothing was built"; exit 1; }
+	@case "$(RELEASE_ARTIFACT)" in ""|/*|*..*) echo "✗ RELEASE_ARTIFACT must be a path inside the repository"; exit 1;; esac
+	@test -n "$(ASC_KEY_ID)" && test -n "$(ASC_ISSUER_ID)" && test -f "$(ASC_KEY_FILEPATH)" || \
+	  { echo "✗ ASC_KEY_ID / ASC_ISSUER_ID / ASC_KEY_FILEPATH must be set: see DISTRIBUTION.md"; exit 1; }
+	@$(MAKE) --no-print-directory generate
+	rm -rf $(DIRECT_DIR) $(RELEASE_ARTIFACT)
+	mkdir -p $(DIRECT_DIR) $(dir $(RELEASE_ARTIFACT))
+	xcodebuild archive -quiet -project $(PROJECT) -scheme $(APP_NAME) -configuration Release \
+	  -destination 'generic/platform=macOS' -archivePath $(DIRECT_DIR)/$(APP_NAME).xcarchive \
+	  CURRENT_PROJECT_VERSION=$(RELEASE_BUILD) MARKETING_VERSION=$(RELEASE_VERSION) DING_BUNDLE_ID=$(BUNDLE_ID) \
+	  -allowProvisioningUpdates $(DIRECT_AUTH)
+	xcodebuild -exportArchive -quiet -archivePath $(DIRECT_DIR)/$(APP_NAME).xcarchive -exportPath $(DIRECT_DIR)/export \
+	  -exportOptionsPlist make/ExportOptions-developer-id.plist -allowProvisioningUpdates $(DIRECT_AUTH)
+	codesign --verify --deep --strict $(DIRECT_APP)
+	ditto -c -k --keepParent $(DIRECT_APP) $(DIRECT_DIR)/notarize.zip
+	xcrun notarytool submit $(DIRECT_DIR)/notarize.zip --wait --key $(ASC_KEY_FILEPATH) --key-id $(ASC_KEY_ID) --issuer $(ASC_ISSUER_ID)
+	rm -f $(DIRECT_DIR)/notarize.zip
+	xcrun stapler staple $(DIRECT_APP)
+	xcrun stapler validate $(DIRECT_APP)
+	spctl --assess --type execute --verbose=2 $(DIRECT_APP)
+	ditto -c -k --keepParent $(DIRECT_APP) $(RELEASE_ARTIFACT)
+	@echo "✓ Ding $(RELEASE_VERSION) (build $(RELEASE_BUILD)) notarized: $(RELEASE_ARTIFACT)"
+
+# One App Store step, named by STORE_ACTION (see scripts/store_release.ts), for RELEASE_VERSION. It builds and sends no binary.
+.PHONY: store-macos
+## [Release] Do one App Store step, STORE_ACTION=show|version|whats_new|listing|screenshots|previews|subscriptions|settings|submit|go_live (signing machine only)
+store-macos:
+	@test -n "$(RELEASE_KIT)" || { echo "✗ store-macos runs on the signing machine only (RELEASE_KIT is empty)"; exit 1; }
+	@n=$$(git rev-list --count HEAD); test "$(RELEASE_BUILD)" = "$$n" || \
+	  { echo "✗ RELEASE_BUILD is $(RELEASE_BUILD) but the commit count is $$n: nothing was done"; exit 1; }
+	STORE_ACTION=$(STORE_ACTION) STORE_DRY=$(STORE_DRY) RELEASE_VERSION=$(RELEASE_VERSION) RELEASE_BUILD=$(RELEASE_BUILD) \
+	  deno run --allow-net --allow-env --allow-read --allow-run=deno scripts/store_release.ts
+
 # ---------------------------------------------------------------------------
 # Utilities
 # ---------------------------------------------------------------------------

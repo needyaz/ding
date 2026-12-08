@@ -75,6 +75,20 @@ binary is never committed to the repo.
 - Developer ID builds with an app group may need their own provisioning profile; if the export complains, the error names it.
 - Untested until the first run on the build box.
 
+## For the factory: `make download-macos` and `make store-macos`
+
+Two goals the factory runs on the signing machine, in a clean clone of one commit. Neither pulls, pushes or resets, and both work
+with command-line settings only (no `make/local.mk`). Both refuse when `RELEASE_KIT` is empty or `RELEASE_BUILD` is not `git rev-list --count HEAD`.
+
+- `make download-macos RELEASE_VERSION=<v> RELEASE_BUILD=<n> RELEASE_ARTIFACT=<path in the repo>` builds the Developer ID-signed, notarized,
+  stapled Ding of the checked-out commit and writes the zip to `RELEASE_ARTIFACT`. It publishes nothing and does not call `gh`;
+  the factory attaches the zip to the GitHub Release. `make github-release` still works as before.
+- `make store-macos STORE_ACTION=<action> RELEASE_VERSION=<v> RELEASE_BUILD=<n>` does one App Store step and never builds or sends a binary.
+  Every action is safe to run again and exits 0 only when it did what was asked. Actions: `show` (read only with `STORE_DRY=1`; the last
+  line is `STORE_RESULT ` plus JSON saying which of listing, screenshots, previews, subscriptions and settings differ, and the locales),
+  `version`, `whats_new` (from `RELEASE_WHATS_NEW`), `listing`, `screenshots`, `settings`, `previews` and `subscriptions` (Ding has none),
+  `submit`, and `go_live` (releases a version Apple approved and holds for the developer). Any other value fails and changes nothing.
+
 ## One-time setup
 
 ### App Store Connect

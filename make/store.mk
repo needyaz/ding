@@ -27,6 +27,11 @@ ASC_AUTH := -authenticationKeyPath $(ASC_KEY_FILEPATH) \
 
 ARCHIVE_PATH := $(BUILD_DIR)/archives/$(APP_NAME).xcarchive
 
+# What `make store-macos` passes to scripts/store_release.ts (the goal is in the root Makefile and works without this
+# file): STORE_ACTION names the step, STORE_DRY=1 makes it read-only.
+STORE_ACTION ?=
+STORE_DRY ?=
+
 .PHONY: _preflight
 _preflight:
 	@./scripts/release_preflight.sh $(RELEASE_TOOLS)

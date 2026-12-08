@@ -68,6 +68,34 @@ Deno.test("test builds use the dev identity and release builds keep the real one
   assert(/^test-app:.*\n(?:.*\n)*?.*XCODEBUILD_DEV/m.test(text));
 });
 
+async function dryRun(args: string[]): Promise<string> {
+  const dir = new URL("..", import.meta.url).pathname;
+  const out = await new Deno.Command("make", {
+    args: ["-n", "--no-print-directory", "-C", dir, ...args, "RELEASE_KIT=kit", "RELEASE_BUILD=5", "RELEASE_VERSION=1.0.5"],
+    stdout: "piped",
+    stderr: "null",
+  }).output();
+  assert(out.success, `make ${args[0]} dry run succeeds`);
+  return new TextDecoder().decode(out.stdout);
+}
+
+Deno.test("download-macos notarizes, staples and zips to RELEASE_ARTIFACT, and pulls, pushes and publishes nothing", async () => {
+  const out = await dryRun(["download-macos", "RELEASE_ARTIFACT=build/out/Ding.zip"]);
+  assert(out.includes("notarytool submit"));
+  assert(out.includes("stapler staple"));
+  assert(/ditto -c -k --keepParent .*build\/out\/Ding\.zip$/m.test(out));
+  assertFalse(/git pull|git push|\bgh\b/.test(out));
+});
+
+Deno.test("every store-macos action only reaches the store script", async () => {
+  const actions = ["show", "version", "whats_new", "listing", "screenshots", "previews", "subscriptions", "settings", "submit", "go_live"];
+  for (const action of actions) {
+    const out = await dryRun(["store-macos", `STORE_ACTION=${action}`, ...(action === "show" ? ["STORE_DRY=1"] : [])]);
+    assert(out.includes("scripts/store_release.ts"), action);
+    assertFalse(/archive|export|upload|git pull|git push/i.test(out), action);
+  }
+});
+
 async function devBundleId(args: string[]): Promise<string> {
   const dir = new URL("..", import.meta.url).pathname;
   const out = await new Deno.Command("make", {
