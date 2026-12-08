@@ -106,6 +106,10 @@ targets:
         GENERATE_INFOPLIST_FILE: NO
         SWIFT_OBJC_BRIDGING_HEADER: Ding/Ding-Bridging-Header.h
         LIBRARY_SEARCH_PATHS: $(SRCROOT)/Vendor/sherpa-onnx/lib
+        # The bundled voice libraries sit in Contents/Frameworks.
+        LD_RUNPATH_SEARCH_PATHS:
+          - $(inherited)
+          - "@executable_path/../Frameworks"
     scheme:
       testTargets:
         - DingTests

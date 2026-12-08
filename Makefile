@@ -112,8 +112,15 @@ clean: stop
 # ---------------------------------------------------------------------------
 
 .PHONY: test
-## [Tests] Run everything: core unit tests, the app tests, then the store-listing tool tests
-test: test-core test-app test-listing
+## [Tests] Run everything: core unit tests, the app tests, the store-listing tool tests, then the bundle check
+test: test-core test-app test-listing test-bundle
+
+.PHONY: test-bundle
+## [Tests] Release build of Ding.app (unsigned): every @rpath library of the app and its helpers resolves inside the bundle
+test-bundle: generate
+	@command -v deno >/dev/null 2>&1 || { echo "deno not installed — run: brew install deno"; exit 1; }
+	xcodebuild -project $(PROJECT) -scheme $(APP_NAME) -configuration Release -derivedDataPath $(BUILD_DIR)/bundle-check CODE_SIGNING_ALLOWED=NO build
+	deno run --allow-read --allow-run=otool scripts/bundle_check.ts $(BUILD_DIR)/bundle-check/Build/Products/Release/$(APP_NAME).app
 
 .PHONY: test-listing
 ## [Tests] Store-listing tools (Deno): diff/plan logic, Apple's limits, and a check of listing/ (offline, no credentials)
