@@ -104,6 +104,56 @@ final class AppModelAutoTranscribeTests: IsolatedDefaultsTestCase {
         XCTAssertEqual(model.recorder.phase, .stopping)
     }
 
+    func testExtendedMeetingKeepsTranscribingToTheNewEnd() throws {
+        let event = DingEvent.test("now", startingIn: -60)
+        var longer = event
+        longer.end = event.end.addingTimeInterval(900)
+        let calendar = FakeCalendar()
+        calendar.stubEvents = [event]
+        calendar.access = .granted
+        Pref.autoTranscribeSetting = .always
+        let model = AppModel.test(calendar: calendar)
+        model.reload()
+        calendar.stubEvents = [longer]
+        model.reload()
+        model.followMeetings(now: event.end.addingTimeInterval(1))
+        XCTAssertNotEqual(model.recorder.phase, .stopping)
+        model.followMeetings(now: longer.end.addingTimeInterval(1))
+        XCTAssertEqual(model.recorder.phase, .stopping)
+    }
+
+    func testShortenedMeetingStopsAtTheNewEnd() throws {
+        let event = DingEvent.test("now", startingIn: -60)
+        var shorter = event
+        shorter.end = event.end.addingTimeInterval(-900)
+        let calendar = FakeCalendar()
+        calendar.stubEvents = [event]
+        calendar.access = .granted
+        Pref.autoTranscribeSetting = .always
+        let model = AppModel.test(calendar: calendar)
+        model.reload()
+        calendar.stubEvents = [shorter]
+        model.reload()
+        model.followMeetings(now: shorter.end.addingTimeInterval(1))
+        XCTAssertEqual(model.recorder.phase, .stopping)
+    }
+
+    func testMeetingShortenedToAPastEndStopsOnReload() throws {
+        let event = DingEvent.test("now", startingIn: -60)
+        var ended = event
+        ended.end = Date().addingTimeInterval(-1)
+        let calendar = FakeCalendar()
+        calendar.stubEvents = [event]
+        calendar.access = .granted
+        Pref.autoTranscribeSetting = .always
+        let model = AppModel.test(calendar: calendar)
+        model.reload()
+        XCTAssertNotEqual(model.recorder.phase, .stopping)
+        calendar.stubEvents = [ended]
+        model.reload()
+        XCTAssertEqual(model.recorder.phase, .stopping)
+    }
+
     func testAskNoLeavesTheMeetingOff() throws {
         let model = model(events: [.test("now", startingIn: -60)], setting: .askEachTime)
         let fake = try XCTUnwrap(model.recorder.launcher as? FakeRecorderLauncher)

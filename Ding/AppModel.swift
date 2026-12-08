@@ -62,8 +62,8 @@ final class AppModel {
     }
     /// Meetings already started or asked about, so each is handled once.
     @ObservationIgnored private var followedMeetingIDs: Set<String> = []
-    /// The meeting Ding started by itself, which it stops when it ends.
-    @ObservationIgnored private var autoStarted: DingEvent?
+    /// The meeting Ding started by itself, which it stops when it ends. Its end is read from `events` by id, so a moved end counts; the copy is the fallback if the event is gone.
+    @ObservationIgnored private var autoStarted: (id: String, end: Date)?
     /// Set when the real voice work is built: they follow the recording being made.
     @ObservationIgnored private var voiceStore: MeetingVoiceStore?
     @ObservationIgnored private var themAudio: FileThemAudio?
@@ -338,9 +338,9 @@ final class AppModel {
 
     /// Starts, asks about or stops transcribing as the meeting on now begins and ends, per the automatic setting.
     func followMeetings(now: Date = Date()) {
-        if let event = autoStarted, now >= event.end {
+        if let auto = autoStarted, now >= (events.first(where: { $0.id == auto.id })?.end ?? auto.end) {
             autoStarted = nil
-            if recorder.event?.id == event.id, recorder.phase == .starting || isRecordingPhase { stopRecording() }
+            if recorder.event?.id == auto.id, recorder.phase == .starting || isRecordingPhase { stopRecording() }
         }
         let setting = Pref.autoTranscribeSetting
         guard setting != .never, recorder.availability == .available else { return }
@@ -375,7 +375,7 @@ final class AppModel {
         default: return
         }
         recorder.start(event: event)
-        autoStarted = event
+        autoStarted = (event.id, event.end)
     }
 
     func requestCalendarAccess() {
