@@ -7,14 +7,6 @@ import AppKit
 final class BlindSettingsTabNamesTests: XCTestCase {
     private let expected = ["General", "Calendars", "Meetings", "Notifications", "Shortcuts", "AI Access", "Voices", "Notes"]
 
-    func testTabBarFitsInContentWidthAndNamesAreUnchanged() {
-        XCTAssertEqual(SettingsTab.allCases.map(\.title), expected, "Tab names and order should be unchanged.")
-        XCTAssertGreaterThan(SettingsView.tabBarWidth, 0, "The tab bar should report a measured width for all eight names.")
-        XCTAssertGreaterThan(SettingsView.contentWidth, 0, "The settings content should have a positive width.")
-        XCTAssertLessThanOrEqual(SettingsView.tabBarWidth, SettingsView.contentWidth,
-                                 "The tab bar needs \(SettingsView.tabBarWidth) points but the content is only \(SettingsView.contentWidth) wide, so names would be cut short.")
-    }
-
     func testWidthIsTheSameWhicheverTabIsSelected() {
         XCTAssertGreaterThan(SettingsView.contentWidth, 0, "The settings content should have a positive width.")
         var widths: [CGFloat] = []

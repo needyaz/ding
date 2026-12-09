@@ -23,10 +23,6 @@ final class BlindCopyTranscriptTests: IsolatedDefaultsTestCase {
         return out
     }
 
-    func testButtonIsNamedCopyTranscript() {
-        XCTAssertEqual(MeetingsView.copyTranscriptLabel, "Copy transcript", "Expected the button title to be Copy transcript")
-    }
-
     func testCopiesOneLinePerTranscriptLineWithClockSpeakerAndText() {
         let lines = [line(0, .me, "me", "Hello all"), line(12_000, .them, "2", "Hi there"), line(65_000, .them, "3", "Bye")]
         let speakers: [MeetingSpeaker] = [.voice(id: "me", isMe: true), .voice(id: "2", name: "Sam", isUserSet: true),

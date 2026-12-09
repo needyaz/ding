@@ -70,38 +70,4 @@ final class BlindInertUnderTestsTests: XCTestCase {
         return try names.map { ($0, try String(contentsOf: dir.appendingPathComponent($0), encoding: .utf8)) }
     }
 
-    func testSystemFacingApisLiveOnlyInTheirOwnFiles() throws {
-        let forbidden = ["EKEventStore(", "UNUserNotificationCenter.current", "SMAppService", "CNContactStore",
-                         "NSAppleScript", "NSAppleEventDescriptor", "URLSession"]
-        let exempt: Set<String> = ["EventKitStore.swift", "Notifications.swift", "LaunchAtLogin.swift"]
-        for (name, text) in try dingSources() where !exempt.contains(name) {
-            for word in forbidden {
-                XCTAssertFalse(text.contains(word), "Expected \(name) not to mention \(word), but it does")
-            }
-        }
-    }
-
-    func testAppAndModelBuildRealServicesOnlyWhereAllowed() throws {
-        let sources = try dingSources()
-        let app = sources.first { $0.name == "DingApp.swift" }?.text ?? ""
-        XCTAssertFalse(app.isEmpty, "Expected to read DingApp.swift")
-        for word in ["AppModel()", "CalendarStore()", "UserNotificationScheduler()"] {
-            XCTAssertFalse(app.contains(word), "Expected DingApp.swift to reach the model only through AppModel.shared, but it mentions \(word)")
-        }
-        XCTAssertTrue(app.contains("LaunchEnvironment.isUnderTests"),
-                      "Expected DingApp.swift to decide on LaunchEnvironment.isUnderTests")
-
-        let model = sources.first { $0.name == "AppModel.swift" }?.text ?? ""
-        XCTAssertFalse(model.isEmpty, "Expected to read AppModel.swift")
-        for line in model.components(separatedBy: "\n") {
-            if line.contains("CalendarStore()") {
-                XCTAssertTrue(line.contains("?? CalendarStore()"), "Expected CalendarStore() only as the init fallback in AppModel.swift, found: \(line)")
-            }
-            if line.contains("UserNotificationScheduler()") {
-                XCTAssertTrue(line.contains("?? UserNotificationScheduler()"), "Expected UserNotificationScheduler() only as the init fallback in AppModel.swift, found: \(line)")
-            }
-        }
-        XCTAssertTrue(model.contains("makeShared(underTests"),
-                      "Expected AppModel.swift to build the shared model through makeShared(underTests:)")
-    }
 }

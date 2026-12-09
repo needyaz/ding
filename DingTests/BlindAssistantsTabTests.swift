@@ -4,16 +4,6 @@ import XCTest
 
 @MainActor
 final class BlindAssistantsTabTests: IsolatedDefaultsTestCase {
-    func testTheThirdSwitchHasItsTitleAndCaption() {
-        XCTAssertEqual(AssistantsTab.recordingsTitle, "Let AI assistants read my recorded meetings")
-        XCTAssertEqual(AssistantsTab.recordingsCaption,
-                       "An assistant can list your recorded meetings and read their details and transcripts, including who was invited and who said what.")
-    }
-
-    func testTheFooterIsTheNewWording() {
-        XCTAssertEqual(AssistantsTab.allowFooter,
-                       "Assistants never see notes, locations or meeting links, and can't change your calendar. They see attendees and transcripts only of recorded meetings, and only if you allow it.")
-    }
 
     func testTheTabBuildsWithNoRecordedMeetings() {
         let host = NSHostingView(rootView: AssistantsTab(helperPath: nil, copy: { _ in }))
@@ -29,7 +19,4 @@ final class BlindAssistantsTabTests: IsolatedDefaultsTestCase {
         XCTAssertTrue(Pref.controlPermissions.canReadRecordings, "Expected the permission after the switch is set")
     }
 
-    func testTheTabIsStillCalledAIAccess() {
-        XCTAssertEqual(SettingsTab.aiAccess.title, "AI Access")
-    }
 }

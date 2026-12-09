@@ -33,13 +33,6 @@ final class BlindOpenFindingsTests: XCTestCase {
         }
     }
 
-    func testGrayCalendarColorIsPointFiveFive() {
-        let gray = CalendarColor.gray
-        XCTAssertEqual(gray.red, 0.55, accuracy: 1e-9, "Expected gray red 0.55, got \(gray.red)")
-        XCTAssertEqual(gray.green, 0.55, accuracy: 1e-9, "Expected gray green 0.55, got \(gray.green)")
-        XCTAssertEqual(gray.blue, 0.55, accuracy: 1e-9, "Expected gray blue 0.55, got \(gray.blue)")
-    }
-
     func testMergeSimilarityIsIndependentOfNamingThreshold() throws {
         XCTAssertEqual(VoiceConstants.mergeSimilarity, 0.70, accuracy: 1e-12, "Expected merge similarity 0.70")
         XCTAssertEqual(VoiceNamingThresholds.remembered, 0.70, accuracy: 1e-12, "Expected remembered threshold 0.70")

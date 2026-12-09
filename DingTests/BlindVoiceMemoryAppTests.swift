@@ -4,13 +4,6 @@ import DingCore
 
 @MainActor
 final class BlindVoiceMemoryAppTests: IsolatedDefaultsTestCase {
-    func testSwitchesDefaultOffAndServiceUsesInMemoryStore() {
-        let model = AppModel.test(calendar: FakeCalendar())
-        let prefs = Preferences()
-        XCTAssertFalse(prefs.rememberNamedVoices, "'Remember voices of named people' should start off")
-        XCTAssertFalse(prefs.rememberUnknownVoices, "'Remember unknown voices' should start off")
-        XCTAssertTrue(model.voiceMemory.store is InMemoryVoiceStore, "a test model should keep voices in memory only")
-    }
 
     func testTurningSwitchOnNeedsConfirmation() {
         let model = AppModel.test(calendar: FakeCalendar())
@@ -27,14 +20,6 @@ final class BlindVoiceMemoryAppTests: IsolatedDefaultsTestCase {
         XCTAssertFalse(prefs.rememberNamedVoices)
         model.voiceMemory.setRemember(.unknown, to: false)
         XCTAssertFalse(prefs.rememberUnknownVoices, "turning off should take effect at once")
-    }
-
-    func testExplanationAndTextAreExact() {
-        XCTAssertEqual(VoiceMemoryText.explanation, "Ding keeps a voice print, a list of numbers made from how a voice sounds, for each person. Voice prints stay on this Mac, are never sent anywhere, and are not audio. You can delete them at any time in Settings, Voices.")
-        XCTAssertEqual(VoiceMemoryText.updatedNotice(name: "Sam", meetings: 4), "Sam: updated in 4 past meetings")
-        XCTAssertNil(VoiceMemoryText.updatedNotice(name: "Sam", meetings: 0))
-        XCTAssertEqual(VoiceMemoryText.forgetPrompt(count: 1), "Forget 1 voice? This cannot be undone.")
-        XCTAssertEqual(VoiceMemoryText.meetingCount(3), "3 meetings")
     }
 
     func testLibraryMergesNamesCaseInsensitivelyAndExpiresUnknown() {

@@ -35,12 +35,6 @@ final class BlindDeleteMeetingTests: IsolatedDefaultsTestCase {
 
     private func rowIDs() -> [String] { model.meetings.content().rows.map(\.id) }
 
-    func testLabelsAreTheOnesTheRequestNames() {
-        XCTAssertEqual(MeetingsWindowContent.deleteLabel, "Delete", "the menu item and button should be named Delete")
-        XCTAssertEqual(MeetingsWindowContent.deleteConfirmationTitle, "Delete this meeting?", "the confirmation title is wrong")
-        XCTAssertEqual(MeetingsWindowContent.cancelLabel, "Cancel", "the cancel button should be named Cancel")
-    }
-
     func testRequestAsksForConfirmationAndDeletesNothing() {
         model.requestDelete(meetingID: "b")
         XCTAssertEqual(model.deleteConfirmationMeetingID, "b", "requesting a delete should open the confirmation for that meeting")

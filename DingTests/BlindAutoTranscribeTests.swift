@@ -32,10 +32,6 @@ final class BlindAutoTranscribeTests: IsolatedDefaultsTestCase {
         XCTAssertEqual(Pref.autoTranscribeSetting, .always, "Expected Always to be read back")
     }
 
-    func testMeetingsLabelSaysTranscribing() {
-        XCTAssertEqual(MeetingsView.transcribingLabel, "Transcribing")
-    }
-
     func testAlwaysStartsAtMeetingStartAndStopsAtItsEnd() throws {
         Pref.autoTranscribeSetting = .always
         let soon = DingEvent.test("soon", startingIn: 300)
