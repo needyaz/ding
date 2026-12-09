@@ -39,7 +39,7 @@ struct MeetingsView: View {
                         Button(MeetingsWindowContent.deleteLabel, role: .destructive) {
                             model.requestDelete(meetingID: row.id)
                         }
-                        .disabled(!row.canDelete)
+                        .disabled(!model.canDelete(meetingID: row.id))
                     }
                 }
             }

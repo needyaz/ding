@@ -68,6 +68,8 @@ final class MeetingRecorder {
     @ObservationIgnored private let root: URL?
     /// The folder the recorder was given, nil when it has none.
     var meetingsFolder: URL? { root }
+    /// The ids of the runs not yet completed: the one recording and earlier ones still finishing their sessions.
+    var unfinishedIDs: Set<String> { Set(incomplete.map { $0.files.directory.lastPathComponent }) }
     @ObservationIgnored private let now: () -> Date
     @ObservationIgnored private let stopGrace: TimeInterval
     @ObservationIgnored private var run: Run?

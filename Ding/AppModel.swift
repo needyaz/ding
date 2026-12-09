@@ -450,9 +450,14 @@ final class AppModel {
         presentMeetings()
     }
 
+    /// A meeting can be deleted once its recorder run has completed: not while it records or its transcript is finishing.
+    func canDelete(meetingID: String) -> Bool {
+        guard meetings.records.contains(where: { $0.id == meetingID }) else { return false }
+        return !recorder.unfinishedIDs.contains(meetingID)
+    }
+
     func requestDelete(meetingID: String) {
-        guard meetings.records.contains(where: { $0.id == meetingID }) else { return }
-        if let current = recorder.current, current.id == meetingID, !current.isFinal { return }
+        guard canDelete(meetingID: meetingID) else { return }
         deleteConfirmationMeetingID = meetingID
     }
 
