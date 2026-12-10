@@ -28,24 +28,30 @@ final class BlindDefaultMeetingsRootTests: IsolatedDefaultsTestCase {
     }
 
     func testDefaultModelUnderTestsIgnoresTheRealMeetingsFolder() throws {
-        let realRoot = try XCTUnwrap(MeetingRecorder.defaultRoot(), "Expected the app group root to exist")
+        // An ad hoc build has no app group folder it may write in: then nothing is seeded and the model must load nothing.
+        let realRoot = MeetingRecorder.defaultRoot()
         let id = UUID().uuidString
-        try MeetingStore(root: realRoot).save(record(id, isFinal: false))
+        var seeded = false
+        if let realRoot { seeded = (try? MeetingStore(root: realRoot).save(record(id, isFinal: false))) != nil }
         let model = AppModel(calendar: FakeCalendar(), notifier: FakeNotifier())
         XCTAssertFalse(model.meetings.records.contains { $0.id == id },
                        "Expected a default model under tests to load nothing from the real folder, but it loaded the stored record")
-        let stored = MeetingStore(root: realRoot).load().first { $0.id == id }
-        XCTAssertEqual(stored?.isFinal, false,
-                       "Expected the stored record to still be unfinished after building the model, but it was changed or removed")
+        if let realRoot, seeded {
+            let stored = MeetingStore(root: realRoot).load().first { $0.id == id }
+            XCTAssertEqual(stored?.isFinal, false,
+                           "Expected the stored record to still be unfinished after building the model, but it was changed or removed")
+        }
     }
 
     func testUpsertOnDefaultModelWritesNothingUnderTheRealFolder() throws {
-        let realRoot = try XCTUnwrap(MeetingRecorder.defaultRoot(), "Expected the app group root to exist")
+        let realRoot = MeetingRecorder.defaultRoot()
         let model = AppModel(calendar: FakeCalendar(), notifier: FakeNotifier())
         let id = UUID().uuidString
         model.meetings.upsert(record(id, isFinal: true))
         XCTAssertTrue(model.meetings.records.contains { $0.id == id }, "Expected the record to be kept in memory")
-        XCTAssertFalse(MeetingStore(root: realRoot).load().contains { $0.id == id },
-                       "Expected nothing to be written under the real folder, but the record was saved there")
+        if let realRoot {
+            XCTAssertFalse(MeetingStore(root: realRoot).load().contains { $0.id == id },
+                           "Expected nothing to be written under the real folder, but the record was saved there")
+        }
     }
 }

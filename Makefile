@@ -14,12 +14,16 @@ PROJECT   := $(APP_NAME).xcodeproj
 BUILD_DIR := build
 APP_PATH  := $(BUILD_DIR)/Build/Products/Debug/$(APP_NAME).app
 
+# Without an Apple development certificate in the keychain, debug builds sign ad hoc: no team, no provisioning, no entitlements.
+# With one, this stays empty and the commands are exactly as before.
+ADHOC_SIGNING := $(shell security find-identity -v -p codesigning 2>/dev/null | grep -q 'Apple Development' || echo 'CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY=- DEVELOPMENT_TEAM= PROVISIONING_PROFILE_SPECIFIER= CODE_SIGN_ENTITLEMENTS=')
+
 XCODEBUILD := xcodebuild -project $(PROJECT) -scheme $(APP_NAME) -configuration Debug -derivedDataPath $(BUILD_DIR) -allowProvisioningUpdates \
-  DING_BUNDLE_ID=$(BUNDLE_ID) $(if $(TEAM),DEVELOPMENT_TEAM=$(TEAM))
+  DING_BUNDLE_ID=$(BUNDLE_ID) $(if $(TEAM),DEVELOPMENT_TEAM=$(TEAM)) $(ADHOC_SIGNING)
 
 # The same build under the dev identity: separate bundle id (and tests id), product name and app group, all derived from BUNDLE_ID.
 XCODEBUILD_DEV := xcodebuild -project $(PROJECT) -scheme $(APP_NAME) -configuration Debug -derivedDataPath $(BUILD_DIR) -allowProvisioningUpdates \
-  DING_BUNDLE_ID=$(DEV_BUNDLE_ID) DING_TESTS_BUNDLE_ID=$(DEV_BUNDLE_ID).tests 'DING_PRODUCT_NAME=$(DEV_APP_NAME)' $(if $(TEAM),DEVELOPMENT_TEAM=$(TEAM))
+  DING_BUNDLE_ID=$(DEV_BUNDLE_ID) DING_TESTS_BUNDLE_ID=$(DEV_BUNDLE_ID).tests 'DING_PRODUCT_NAME=$(DEV_APP_NAME)' $(if $(TEAM),DEVELOPMENT_TEAM=$(TEAM)) $(ADHOC_SIGNING)
 
 # Code coverage for the app tests: off by default (coverage merging can hang xcodebuild); `make coverage` turns it on.
 # Plain assignment, so a COVERAGE variable in the environment cannot change it; only the command line can.
