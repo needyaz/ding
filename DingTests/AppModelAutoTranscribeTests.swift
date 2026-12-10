@@ -104,6 +104,59 @@ final class AppModelAutoTranscribeTests: IsolatedDefaultsTestCase {
         XCTAssertEqual(model.recorder.phase, .stopping)
     }
 
+    private func emitChunk(_ fake: FakeRecorderLauncher, _ track: String, second: Int, sound: Bool) {
+        let samples = [Float](repeating: sound ? 0.5 : 0, count: 16000)
+        var data = Data("{\"t\":\"pcm\",\"track\":\"\(track)\",\"ms\":\(second * 1000),\"n\":\(samples.count)}\n".utf8)
+        for sample in samples {
+            var bits = sample.bitPattern.littleEndian
+            data.append(Data(bytes: &bits, count: 4))
+        }
+        fake.emit(data)
+    }
+
+    func testAlwaysStopsThreeMinutesAfterTheOtherSideWentSilent() throws {
+        let event = DingEvent.test("now", startingIn: -60)
+        let model = model(events: [event], setting: .always)
+        let fake = try XCTUnwrap(model.recorder.launcher as? FakeRecorderLauncher)
+        model.reload()
+        emitChunk(fake, "them", second: 0, sound: true)
+        for second in 1..<180 { emitChunk(fake, "them", second: second, sound: false) }
+        XCTAssertNotEqual(model.recorder.phase, .stopping)
+        emitChunk(fake, "them", second: 180, sound: false)
+        XCTAssertEqual(model.recorder.phase, .stopping)
+        XCTAssertEqual(fake.sent.last, "stop")
+    }
+
+    func testAskYesStopsWhenTheCallEnds() throws {
+        let event = DingEvent.test("now", startingIn: -60)
+        let model = model(events: [event], setting: .askEachTime)
+        let fake = try XCTUnwrap(model.recorder.launcher as? FakeRecorderLauncher)
+        var answer: (@MainActor (Bool) -> Void)?
+        model.askToTranscribe = { _, reply in answer = reply }
+        model.reload()
+        answer?(true)
+        emitChunk(fake, "them", second: 0, sound: true)
+        for second in 1...180 { emitChunk(fake, "them", second: second, sound: false) }
+        XCTAssertEqual(model.recorder.phase, .stopping)
+    }
+
+    func testTranscribingStartedByHandIgnoresSilence() throws {
+        let model = model(events: [.test("now", startingIn: -60)], setting: .never)
+        let fake = try XCTUnwrap(model.recorder.launcher as? FakeRecorderLauncher)
+        model.startRecording()
+        emitChunk(fake, "them", second: 0, sound: true)
+        for second in 1...200 { emitChunk(fake, "them", second: second, sound: false) }
+        XCTAssertNotEqual(model.recorder.phase, .stopping)
+    }
+
+    func testOtherSideNeverHeardIsNotStoppedBySilence() throws {
+        let model = model(events: [.test("now", startingIn: -60)], setting: .always)
+        let fake = try XCTUnwrap(model.recorder.launcher as? FakeRecorderLauncher)
+        model.reload()
+        for second in 0..<300 { emitChunk(fake, "them", second: second, sound: false) }
+        XCTAssertNotEqual(model.recorder.phase, .stopping)
+    }
+
     func testExtendedMeetingKeepsTranscribingToTheNewEnd() throws {
         let event = DingEvent.test("now", startingIn: -60)
         var longer = event

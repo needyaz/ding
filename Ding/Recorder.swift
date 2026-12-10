@@ -30,6 +30,8 @@ final class MeetingRecorder {
         var parser = RecorderFrameParser()
         var sawMicRefusal = false
         var callSound = CallSoundWatch()
+        /// Ding started this run by itself, so the end of the call stops it.
+        var stopsWhenCallEnds = false
         var stopSent = false
         var stoppedAt: Date?
         /// No more sound is taken: the recording is over.
@@ -97,7 +99,7 @@ final class MeetingRecorder {
         for folder in folders { MeetingFiles(directory: folder).deleteAudio() }
     }
 
-    func start(event: DingEvent) {
+    func start(event: DingEvent, stopsWhenCallEnds: Bool = false) {
         guard availability == .available else { return }
         switch phase {
         case .idle, .failed: break
@@ -113,6 +115,7 @@ final class MeetingRecorder {
         let files = MeetingFiles.unused(root: root, eventID: event.id)
         self.files = files
         let run = Run(files: files)
+        run.stopsWhenCallEnds = stopsWhenCallEnds
         self.run = run
         incomplete.append(run)
         do {
@@ -322,6 +325,7 @@ final class MeetingRecorder {
         }
         // Judged on every output, since sound can arrive in a write of its own, after its header.
         if run.callSound.isSilent { warnings.insert(.noCallSound) } else { warnings.remove(.noCallSound) }
+        if run.stopsWhenCallEnds, run.callSound.callHasEnded { stop() }
     }
 
     private func errorLine(_ line: String, from run: Run) {

@@ -376,7 +376,7 @@ final class AppModel {
         case .idle, .failed: break
         default: return
         }
-        recorder.start(event: event)
+        recorder.start(event: event, stopsWhenCallEnds: true)
         autoStarted = (event.id, event.end)
     }
 

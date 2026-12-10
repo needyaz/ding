@@ -16,15 +16,26 @@ public enum RecorderWarning: Equatable, Hashable, Sendable {
 public struct CallSoundWatch: Equatable, Sendable {
     public static let limitMs = 30_000
 
+    /// Meeting time of silence from the other side, after it was heard, that counts as the call having ended.
+    public static let endedLimitMs: Int = 180_000
+
     private var endMs = 0
     private var heard = false
+    private var lastHeardEndMs = 0
 
     public init() {}
 
     public mutating func feed(_ chunk: PcmChunk) {
-        endMs = max(endMs, chunk.startMs + chunk.samples.count * 1000 / 16000)
-        if chunk.track == .them, chunk.samples.contains(where: { $0 != 0 }) { heard = true }
+        let chunkEnd = chunk.startMs + chunk.samples.count * 1000 / 16000
+        endMs = max(endMs, chunkEnd)
+        if chunk.track == .them, chunk.samples.contains(where: { $0 != 0 }) {
+            heard = true
+            lastHeardEndMs = chunkEnd
+        }
     }
+
+    /// True once the other side was heard and the sound received has since run on for the ended limit.
+    public var callHasEnded: Bool { heard && endMs - lastHeardEndMs >= Self.endedLimitMs }
 
     /// True once the sound received has reached the limit and the other side has said nothing; it never comes back after it was false.
     public var isSilent: Bool { !heard && endMs >= Self.limitMs }
