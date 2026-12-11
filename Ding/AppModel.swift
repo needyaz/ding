@@ -215,7 +215,7 @@ final class AppModel {
 
     /// The stops judged on the model's clock.
     private func checkCallAndQuiet() {
-        guard isTranscribing else { return }
+        guard isTranscribing, autoStarted != nil else { return }
         readMicrophone()
         let current = clock()
         if current.timeIntervalSince(max(transcribingSince, lastSpeech)) >= Self.quietLimit {
@@ -530,6 +530,7 @@ final class AppModel {
     func startRecording() {
         guard let event = recordingTarget else { return }
         followedMeetingIDs.insert(event.id)
+        if !isTranscribing { autoStarted = nil }
         recorder.start(event: event)
         beginTranscribing()
     }
