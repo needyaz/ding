@@ -54,6 +54,8 @@ final class AppModel {
     let callWindow: CallWindowReading?
     /// How often the call window is read while transcribing.
     static let callReadInterval: TimeInterval = 3
+    /// The user's name on this Mac; never given to another voice.
+    private let myName: String?
     /// What the call window showed, per recording id.
     @ObservationIgnored private var callReadings: [String: [CallReading]] = [:]
     @ObservationIgnored private var callTimer: Task<Void, Never>?
@@ -104,7 +106,7 @@ final class AppModel {
          checkNotifier: CheckNotifier? = nil, voiceMemory: VoiceMemoryService? = nil,
          recordedMeetings: (() -> [RecordedMeeting])? = nil,
          microphone: MicrophoneUseSource? = nil, clock: @escaping () -> Date = Date.init,
-         sleepNotifications: NotificationCenter? = nil, callWindow: CallWindowReading? = nil) {
+         sleepNotifications: NotificationCenter? = nil, callWindow: CallWindowReading? = nil, myName: String? = nil) {
         let version = ProcessInfo.processInfo.operatingSystemVersion
         #if arch(arm64)
         let appleSilicon = true
@@ -143,6 +145,7 @@ final class AppModel {
             voiceStore = FileVoiceStore(root: FileVoiceStore.defaultRoot())
         }
         self.voiceMemory = voiceMemory ?? VoiceMemoryService(store: voiceStore, access: self.meetings, preferences: Preferences())
+        self.myName = myName ?? (LaunchEnvironment.isUnderTests ? nil : NSFullUserName())
         if let callWindow {
             self.callWindow = callWindow
         } else {
@@ -287,29 +290,47 @@ final class AppModel {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(Self.callReadInterval))
                 guard !Task.isCancelled, let self else { return }
-                await readCallWindow()
+                await readCallWindowOffMain()
             }
+        }
+    }
+
+    /// What a reading needs: the recording, its Zoom or Teams service, and the time since it started.
+    private func callReadingContext() -> (reader: CallWindowReading, id: String, service: MeetingService, elapsed: Int)? {
+        guard let callWindow, callWindow.isTrusted, let id = recorder.current?.id,
+              let service = recorder.event?.link?.service, service == .zoom || service == .teams else { return nil }
+        switch recorder.phase {
+        case .starting: return (callWindow, id, service, 0)
+        case .recording(let since): return (callWindow, id, service, max(0, Int(Date().timeIntervalSince(since) * 1000)))
+        default: return nil
+        }
+    }
+
+    private func storeCallReading(_ window: CallWindowSnapshot?, id: String, atMs: Int) {
+        guard let window else { return }
+        callReadings[id, default: []].append(CallReading(atMs: atMs, window: window))
+        if var record = meetings.records.first(where: { $0.id == id }) {
+            record.callReadings = callReadings[id]
+            meetings.upsert(record, persist: false)
         }
     }
 
     /// Takes one reading of the call window for the recording's timeline, at `atMs` or the time since it started. Does
     /// nothing without a reader that is trusted, a Zoom or Teams meeting being transcribed, and a window to read.
-    /// The Accessibility walk runs off the main actor; the reading is stored once it returns.
-    func readCallWindow(atMs: Int? = nil) async {
-        guard let callWindow, callWindow.isTrusted, let id = recorder.current?.id,
-              let service = recorder.event?.link?.service, service == .zoom || service == .teams else { return }
-        let elapsed: Int
+    func readCallWindow(atMs: Int? = nil) {
+        guard let context = callReadingContext() else { return }
+        storeCallReading(context.reader.read(service: context.service), id: context.id, atMs: atMs ?? context.elapsed)
+    }
+
+    /// The timed reading: the walk runs off the main actor and a result arriving after the recording stopped is dropped.
+    func readCallWindowOffMain() async {
+        guard let context = callReadingContext() else { return }
+        let scan = context.reader.scan(service: context.service)
+        let window = await Task.detached { scan() }.value
+        guard recorder.current?.id == context.id else { return }
         switch recorder.phase {
-        case .starting: elapsed = 0
-        case .recording(let since): elapsed = max(0, Int(Date().timeIntervalSince(since) * 1000))
+        case .starting, .recording: storeCallReading(window, id: context.id, atMs: context.elapsed)
         default: return
-        }
-        let window = await Task.detached { callWindow.read(service: service) }.value
-        guard let window else { return }
-        callReadings[id, default: []].append(CallReading(atMs: atMs ?? elapsed, window: window))
-        if var record = meetings.records.first(where: { $0.id == id }) {
-            record.callReadings = callReadings[id]
-            meetings.upsert(record, persist: false)
         }
     }
 
@@ -317,7 +338,9 @@ final class AppModel {
     private func nameFromCallWindow(meetingID: String) {
         guard let record = meetings.records.first(where: { $0.id == meetingID }),
               let readings = record.callReadings, !readings.isEmpty else { return }
-        let names = CallNaming.names(lines: record.lines, readings: readings)
+        let mine = myName?.trimmingCharacters(in: .whitespaces).lowercased()
+        let names = CallNaming.names(lines: record.lines, readings: readings, myName: record.myName)
+            .filter { $0.value.trimmingCharacters(in: .whitespaces).lowercased() != mine }
         guard !names.isEmpty else { return }
         var changed = false
         let named = speakers(meetingID: meetingID).map { speaker -> MeetingSpeaker in

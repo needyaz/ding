@@ -143,7 +143,7 @@ final class MeetingRecorder {
         run.record = MeetingRecord(
             id: files.directory.lastPathComponent, eventID: event.id, title: event.title, start: event.start,
             end: event.end, invitees: event.invitees.others, calendarTitle: event.calendarTitle,
-            service: event.link?.service.displayName)
+            service: event.link?.service.displayName, myName: event.invitees.me?.name)
         current = run.record
         if let speech {
             run.preparing = Task { [self] in await openSessions(run, speech) }

@@ -8,8 +8,17 @@ protocol CallWindowReading: AnyObject {
     var isTrusted: Bool { get }
     /// Asks for the permission: the system prompt, then System Settings' Accessibility list.
     func requestAccess()
-    /// nil when no call window is found. Not on the main actor: it may block while the call app answers.
-    nonisolated func read(service: MeetingService) -> CallWindowSnapshot?
+    /// nil when no call window is found. On the main actor; the timed loop uses `scan` instead.
+    func read(service: MeetingService) -> CallWindowSnapshot?
+    /// Returns at once, on the main actor; the closure it returns does the slow reading and runs off the main thread.
+    func scan(service: MeetingService) -> @Sendable () -> CallWindowSnapshot?
+}
+
+extension CallWindowReading {
+    func scan(service: MeetingService) -> @Sendable () -> CallWindowSnapshot? {
+        let snapshot = read(service: service)
+        return { snapshot }
+    }
 }
 
 #if DING_DIRECT
@@ -30,7 +39,13 @@ final class AccessibilityCallWindow: CallWindowReading {
         NSWorkspace.shared.open(Self.settingsURL)
     }
 
-    nonisolated func read(service: MeetingService) -> CallWindowSnapshot? {
+    func scan(service: MeetingService) -> @Sendable () -> CallWindowSnapshot? {
+        { Self.walk(service: service) }
+    }
+
+    func read(service: MeetingService) -> CallWindowSnapshot? { Self.walk(service: service) }
+
+    private nonisolated static func walk(service: MeetingService) -> CallWindowSnapshot? {
         guard AXIsProcessTrusted() else { return nil }
         let ids: [String]
         switch service {

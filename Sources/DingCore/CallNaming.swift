@@ -31,9 +31,10 @@ public struct CallReading: Equatable, Hashable, Sendable, Codable {
 public enum CallNaming {
     /// The participant for each voice (the speakerID of its lines) that leads clearly: highlighted in more than half of
     /// the readings taken while the voice spoke, and at least twice as often as the next one. The user's own name is
-    /// never given; a voice with no clear leader is left out.
-    public static func names(lines: [TranscriptLine], readings: [CallReading]) -> [String: String] {
-        let own = Set(readings.compactMap { $0.window.ownName?.lowercased() })
+    /// never given, whether the window marks it or `myName` says it; a voice with no clear leader is left out.
+    public static func names(lines: [TranscriptLine], readings: [CallReading], myName: String? = nil) -> [String: String] {
+        var own = Set(readings.compactMap { $0.window.ownName?.lowercased() })
+        if let mine = myName?.trimmingCharacters(in: .whitespacesAndNewlines), !mine.isEmpty { own.insert(mine.lowercased()) }
         var byVoice: [String: [TranscriptLine]] = [:]
         for line in lines where line.track == .them { byVoice[line.speakerID, default: []].append(line) }
         var result: [String: String] = [:]

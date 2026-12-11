@@ -36,6 +36,7 @@ final class MeetingsModel {
             }
             if m.speakers == nil { m.speakers = records[index].speakers }
             if m.callReadings == nil { m.callReadings = records[index].callReadings }
+            if m.myName == nil { m.myName = records[index].myName }
         }
         if persist { try? store.save(m) }
         if let index {

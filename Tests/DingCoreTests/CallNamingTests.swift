@@ -16,6 +16,13 @@ final class CallNamingTests: XCTestCase {
         XCTAssertEqual(names, ["1": "Ana", "2": "Ben"])
     }
 
+    func testTheUsersNameIsNeverGivenEvenWhenNoRowIsMarkedAsTheUser() {
+        let readings = [reading(100, "Ben"), reading(200, "Ben")]
+        XCTAssertEqual(CallNaming.names(lines: [line(0, 1)], readings: readings), ["1": "Ben"])
+        XCTAssertEqual(CallNaming.names(lines: [line(0, 1)], readings: readings, myName: " ben "), [:])
+        XCTAssertEqual(CallNaming.names(lines: [line(0, 1)], readings: readings, myName: " "), ["1": "Ben"])
+    }
+
     func testReadingsOutsideTheVoiceLinesDoNotCount() {
         XCTAssertEqual(CallNaming.names(lines: [line(0, 1)], readings: [reading(3000, "Ana")]), [:])
         XCTAssertEqual(CallNaming.names(lines: [line(0, 1)], readings: [reading(1000, "Ana")]), ["1": "Ana"])
