@@ -1,12 +1,16 @@
 # Ding
 
-A tiny, free, open-source macOS menu bar app that counts down to your next meeting and joins it in one click.
+A tiny, free, open-source macOS menu bar app that counts down to your next meeting and joins it in one click, and can transcribe it on your Mac.
 
 Ding reads the calendars already set up on your Mac (iCloud, Google, Exchange) through EventKit. No accounts, no servers, no tracking.
 
 ## Features
 
 - Menu bar countdown with the next meeting's title
+- Transcribe a meeting from the menu, or automatically when it starts; it stops by itself when the call ends
+- Your lines are marked You and other voices are told apart; voices you name are remembered if you turn that on
+- Read, copy or delete transcripts under Meetings
+- In the GitHub download, names for the voices come from the Zoom or Teams call window (needs Accessibility)
 - Dropdown of upcoming events grouped by day, with calendar colors
 - One-click join for Zoom, Google Meet, Microsoft Teams and Webex, plus any other link found in the event
 - Choose which app or browser opens each service
@@ -16,7 +20,7 @@ Ding reads the calendars already set up on your Mac (iCloud, Google, Exchange) t
 
 ## Requirements
 
-macOS 14 Sonoma or later.
+macOS 14 Sonoma or later. Transcribing needs macOS 14.4 or later and a Mac with Apple silicon.
 
 Ding is on the [Mac App Store](https://apps.apple.com/app/id6829270522?mt=12), free, which is the way to install it and keep it up to date. You can also build it yourself (below). Notarized builds for download are attached to the [GitHub Releases](../../releases) and don't update themselves.
 
