@@ -16,6 +16,15 @@ final class MeetingRecordTests: DingCoreTestCase {
         XCTAssertEqual(back, m)
     }
 
+    func testStopReasonIsSavedAndNilByDefault() throws {
+        var m = record()
+        XCTAssertNil(m.stopReason)
+        m.stopReason = .callEnded
+        let back = try JSONDecoder().decode(MeetingRecord.self, from: JSONEncoder().encode(m))
+        XCTAssertEqual(back.stopReason, .callEnded)
+        XCTAssertEqual(try JSONDecoder().decode(MeetingRecord.self, from: JSONEncoder().encode(record())).stopReason, nil)
+    }
+
     func testALineKeepsTheSpeakerItWasGiven() throws {
         let line = TranscriptLine(startMs: 0, endMs: 1, track: .them, text: "hi", speakerNumber: 1, speakerID: "B")
         XCTAssertEqual(line.speakerID, "B")

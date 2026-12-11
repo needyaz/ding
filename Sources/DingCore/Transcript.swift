@@ -52,6 +52,11 @@ public struct PcmChunk: Equatable, Sendable {
 }
 
 /// One recorded meeting with its transcript, as kept on this Mac.
+/// Why Ding stopped transcribing by itself.
+public enum TranscriptStopReason: String, Equatable, Sendable, Codable {
+    case callEnded, quiet, calendarEnd, macAsleep
+}
+
 public struct MeetingRecord: Equatable, Sendable, Codable, Identifiable {
     public var id: String
     public var eventID: String
@@ -66,10 +71,13 @@ public struct MeetingRecord: Equatable, Sendable, Codable, Identifiable {
     public var speechNote: SpeechProblem?
     /// Who spoke, as stored; nil until the meeting's speakers are first stored.
     public var speakers: [MeetingSpeaker]?
+    /// Why Ding stopped it, set once the record is final; nil for a stop by hand and any other end.
+    public var stopReason: TranscriptStopReason?
 
     public init(id: String, eventID: String, title: String, start: Date, end: Date, invitees: [Invitee] = [],
                 calendarTitle: String? = nil, service: String? = nil, lines: [TranscriptLine] = [],
-                isFinal: Bool = false, speechNote: SpeechProblem? = nil, speakers: [MeetingSpeaker]? = nil) {
+                isFinal: Bool = false, speechNote: SpeechProblem? = nil, speakers: [MeetingSpeaker]? = nil,
+                stopReason: TranscriptStopReason? = nil) {
         self.id = id
         self.eventID = eventID
         self.title = title
@@ -82,6 +90,7 @@ public struct MeetingRecord: Equatable, Sendable, Codable, Identifiable {
         self.isFinal = isFinal
         self.speechNote = speechNote
         self.speakers = speakers
+        self.stopReason = stopReason
     }
 
     /// From the last line's end, or `end - start` when there are no lines; never negative.

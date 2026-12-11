@@ -33,6 +33,8 @@ final class MeetingRecorder {
         /// Ding started this run by itself, so the end of the call stops it.
         var stopsWhenCallEnds = false
         var stopSent = false
+        /// Why Ding stopped this run, when it did; nil for a stop by hand.
+        var stopReason: TranscriptStopReason?
         var stoppedAt: Date?
         /// No more sound is taken: the recording is over.
         var finished = false
@@ -61,6 +63,8 @@ final class MeetingRecorder {
     @ObservationIgnored var onFinished: (@MainActor (MeetingRecord) -> Void)?
     /// Called for the lines of the other side's track as they become final.
     @ObservationIgnored var onThemLines: (@MainActor ([TranscriptLine]) -> Void)?
+    /// Called for the lines of either track as they become final.
+    @ObservationIgnored var onLines: (@MainActor ([TranscriptLine]) -> Void)?
     /// Work on the final transcript that reads the audio: the audio is deleted when it returns, whatever the outcome.
     /// Quitting Ding does not wait for it.
     /// Recordings whose audio waits for the voice work, by folder.
@@ -149,8 +153,15 @@ final class MeetingRecorder {
     /// Chunks kept while the speech question is open (about two minutes of sound).
     private static let waitingLimit = 2_000
 
-    func stop() {
+    /// The 3-minute silence stop no longer applies to the run in progress.
+    func disableSilenceStop() {
+        run?.stopsWhenCallEnds = false
+    }
+
+    /// Stops the recording. `reason` is kept on the record when Ding stops it for a cause; the first one counts.
+    func stop(reason: TranscriptStopReason? = nil) {
         guard let run, phase == .starting || isRecording else { return }
+        if run.stopReason == nil { run.stopReason = reason }
         phase = .stopping
         sendStop(run)
         graceTask?.cancel()
@@ -254,6 +265,7 @@ final class MeetingRecorder {
         }
         if work == nil { run.files.deleteAudio() }
         record.isFinal = true
+        record.stopReason = run.stopReason
         record.end = run.endedAt ?? now()
         update(run, record)
         onFinished?(record)
@@ -296,6 +308,7 @@ final class MeetingRecorder {
         guard !run.completed, var record = run.record else { return }
         record.lines = TranscriptFormat.merge(record.lines, adding: lines)
         update(run, record)
+        if !lines.isEmpty { onLines?(lines) }
         let them = lines.filter { $0.track == .them }
         if !them.isEmpty { onThemLines?(them) }
     }

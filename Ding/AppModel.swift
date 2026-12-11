@@ -76,10 +76,28 @@ final class AppModel {
     @ObservationIgnored private var lastSave = Date.distantPast
     @ObservationIgnored private var saveTask: Task<Void, Never>?
 
+    // What stops transcribing besides the calendar end and a stop by hand.
+    private static let callReleaseWait: TimeInterval = 30
+    private static let quietLimit: TimeInterval = 10 * 60
+    @ObservationIgnored private let microphone: MicrophoneUseSource
+    @ObservationIgnored private let clock: () -> Date
+    @ObservationIgnored private var sleepToken: NSObjectProtocol?
+    /// A call app has used the microphone during this transcription.
+    @ObservationIgnored private var callSeen = false
+    /// Call apps on the microphone now.
+    @ObservationIgnored private var callApps: Set<String> = []
+    /// On the model's clock: when the last call app let go.
+    @ObservationIgnored private var callReleasedAt: Date?
+    /// On the model's clock: when this transcription started and when speech last arrived.
+    @ObservationIgnored private var transcribingSince = Date()
+    @ObservationIgnored private var lastSpeech = Date()
+
     init(calendar: CalendarSource? = nil, notifier: NotificationScheduling? = nil, recorder: MeetingRecorder? = nil,
          meetings: MeetingsModel? = nil, speech: SpeechTranscribing? = nil, voices: MeetingVoices? = nil,
          checkNotifier: CheckNotifier? = nil, voiceMemory: VoiceMemoryService? = nil,
-         recordedMeetings: (() -> [RecordedMeeting])? = nil) {
+         recordedMeetings: (() -> [RecordedMeeting])? = nil,
+         microphone: MicrophoneUseSource? = nil, clock: @escaping () -> Date = Date.init,
+         sleepNotifications: NotificationCenter? = nil) {
         let version = ProcessInfo.processInfo.operatingSystemVersion
         #if arch(arm64)
         let appleSilicon = true
@@ -113,6 +131,8 @@ final class AppModel {
         self.checkNotifier = checkNotifier ?? CheckNotifier(
             notifier: LaunchEnvironment.isUnderTests ? InertCheckNotifier() : UserCheckNotifier(),
             setting: { Pref.checkWhoSpokeSetting })
+        self.microphone = microphone ?? (inert ? InertMicrophoneUse() : CoreAudioMicrophoneUse())
+        self.clock = clock
         self.calendar = calendar ?? CalendarStore()
         self.scheduler = Scheduler(notifier: notifier ?? UserNotificationScheduler())
         let alerts = AlertController()
@@ -134,7 +154,76 @@ final class AppModel {
             guard let self else { return [] }
             return self.meetings.records.map { RecordedMeeting(record: $0, speakers: self.speakers(meetingID: $0.id)) }
         }
+        self.microphone.onChange = { [weak self] in self?.microphoneChanged() }
+        self.recorder.onLines = { [weak self] _ in self?.lastSpeech = self?.clock() ?? Date() }
+        let sleepCenter = sleepNotifications ?? (inert ? NotificationCenter() : NSWorkspace.shared.notificationCenter)
+        sleepToken = sleepCenter.addObserver(forName: NSWorkspace.willSleepNotification, object: nil, queue: nil) { [weak self] _ in
+            MainActor.assumeIsolated { self?.stopTranscribing(.macAsleep) }
+        }
         watchRecording()
+    }
+
+    deinit {
+        if let sleepToken { NSWorkspace.shared.notificationCenter.removeObserver(sleepToken) }
+    }
+
+    // MARK: Call apps
+
+    /// Whether a bundle ID is a call app: not Ding itself, not a dictation app; a browser's helper is the browser.
+    private func callApp(_ id: String) -> String? {
+        if let own = Bundle.main.bundleIdentifier, id == own || id.hasPrefix(own + ".") { return nil }
+        let app = id.range(of: ".helper", options: .caseInsensitive).map { String(id[..<$0.lowerBound]) } ?? id
+        if app.isEmpty || MicrophoneUse.dictationBundleIDs.contains(app) || MicrophoneUse.dictationBundleIDs.contains(id) { return nil }
+        return app
+    }
+
+    private var isTranscribing: Bool {
+        recorder.phase == .starting || isRecordingPhase
+    }
+
+    private func beginTranscribing() {
+        let start = clock()
+        transcribingSince = start
+        lastSpeech = start
+        callSeen = false
+        callApps = []
+        callReleasedAt = nil
+        readMicrophone()
+    }
+
+    /// Reads who is on the microphone; a call app seen turns off the 3-minute silence stop, and the last one letting go starts the 30 seconds.
+    private func readMicrophone() {
+        guard isTranscribing else { return }
+        callApps = Set(microphone.bundleIDsUsingMicrophone.compactMap(callApp))
+        if !callApps.isEmpty {
+            callSeen = true
+            callReleasedAt = nil
+            recorder.disableSilenceStop()
+        } else if callSeen, callReleasedAt == nil {
+            callReleasedAt = clock()
+        }
+    }
+
+    private func microphoneChanged() { readMicrophone() }
+
+    private func stopTranscribing(_ reason: TranscriptStopReason) {
+        guard isTranscribing else { return }
+        autoStarted = nil
+        if let id = recorder.event?.id { followedMeetingIDs.insert(id) }
+        recorder.stop(reason: reason)
+    }
+
+    /// The stops judged on the model's clock.
+    private func checkCallAndQuiet() {
+        guard isTranscribing else { return }
+        readMicrophone()
+        let current = clock()
+        if current.timeIntervalSince(max(transcribingSince, lastSpeech)) >= Self.quietLimit {
+            stopTranscribing(.quiet)
+        } else if callSeen, callApps.isEmpty, let released = callReleasedAt,
+                  current.timeIntervalSince(released) >= Self.callReleaseWait {
+            stopTranscribing(.callEnded)
+        }
     }
 
     // MARK: Transcript saving
@@ -340,9 +429,15 @@ final class AppModel {
 
     /// Starts, asks about or stops transcribing as the meeting on now begins and ends, per the automatic setting.
     func followMeetings(now: Date = Date()) {
+        checkCallAndQuiet()
         if let auto = autoStarted, now >= (events.first(where: { $0.id == auto.id })?.end ?? auto.end) {
-            autoStarted = nil
-            if recorder.event?.id == auto.id, recorder.phase == .starting || isRecordingPhase { stopRecording() }
+            if callSeen {
+                // A call app was seen: only the call ending, quiet or sleep stop it, not the calendar end.
+            } else if recorder.event?.id == auto.id, isTranscribing {
+                stopTranscribing(.calendarEnd)
+            } else {
+                autoStarted = nil
+            }
         }
         let setting = Pref.autoTranscribeSetting
         guard setting != .never, recorder.availability == .available else { return }
@@ -378,6 +473,7 @@ final class AppModel {
         }
         recorder.start(event: event, stopsWhenCallEnds: true)
         autoStarted = (event.id, event.end)
+        beginTranscribing()
     }
 
     func requestCalendarAccess() {
@@ -435,6 +531,7 @@ final class AppModel {
         guard let event = recordingTarget else { return }
         followedMeetingIDs.insert(event.id)
         recorder.start(event: event)
+        beginTranscribing()
     }
 
     func stopRecording() {
