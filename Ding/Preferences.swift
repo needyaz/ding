@@ -67,9 +67,6 @@ enum Pref {
         static let checkWhoSpoke = CheckWhoSpoke.onlyWhenUnsure
         /// Today's behaviour: transcribing starts by hand.
         static let autoTranscribe = AutoTranscribe.never
-        /// Remembering a voice needs the user's say-so first.
-        static let rememberNamedVoices = false
-        static let rememberUnknownVoices = false
     }
 
     /// Choices offered in Preferences.
@@ -101,8 +98,9 @@ enum Pref {
             tellVoicesApart: Default.tellVoicesApart,
             checkWhoSpoke: Default.checkWhoSpoke.rawValue,
             autoTranscribe: Default.autoTranscribe.rawValue,
-            rememberNamedVoices: Default.rememberNamedVoices,
-            rememberUnknownVoices: Default.rememberUnknownVoices,
+            // Remembering a voice needs the user's say-so first. The voice-memory choices are not registered: their
+            // default is off, what an absent Bool reads as, and
+            // leaving them unset lets the download build's one-time copy tell a stored choice from none.
         ]
         for service in MeetingService.allCases {
             values[openKey(service)] = OpenTarget.defaultValue(for: service)

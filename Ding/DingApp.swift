@@ -4,7 +4,18 @@ import MenuBarExtraAccess
 @main
 struct DingApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
-    private let model = AppModel.shared
+    private let model = DingApp.makeModel()
+
+    /// The download build copies what its sandboxed predecessor kept before anything reads the settings or voices.
+    private static func makeModel() -> AppModel {
+        #if DING_DIRECT
+        if !LaunchEnvironment.isUnderTests, let bundleID = Bundle.main.bundleIdentifier {
+            SandboxMigration(home: FileManager.default.homeDirectoryForCurrentUser, bundleID: bundleID,
+                             defaults: Pref.defaults).run()
+        }
+        #endif
+        return AppModel.shared
+    }
 
     var body: some Scene {
         MenuBarExtra {

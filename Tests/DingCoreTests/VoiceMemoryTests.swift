@@ -33,6 +33,14 @@ final class VoiceMemoryTests: DingCoreTestCase {
         XCTAssertNil(VoicePrint.average([(p(1, 0), 0)]))
     }
 
+    func testLibrariesCompareByTheirVoicesNotTheIds() {
+        XCTAssertEqual(VoiceLibrary(voices: [named("Sam", p(1, 0))]), VoiceLibrary(voices: [named("Sam", p(1, 0))]))
+        XCTAssertNotEqual(VoiceLibrary(voices: [named("Sam", p(1, 0))]), VoiceLibrary(voices: [named("Kim", p(1, 0))]))
+        XCTAssertNotEqual(VoiceLibrary(voices: [named("Sam", p(1, 0)), unknown(p(0, 1))]),
+                          VoiceLibrary(voices: [unknown(p(0, 1)), named("Sam", p(1, 0))]))
+        XCTAssertNotEqual(VoiceLibrary(voices: [named("Sam", p(1, 0))]), VoiceLibrary())
+    }
+
     // MARK: Named
 
     func testNamedVoicesUpdateByName() {

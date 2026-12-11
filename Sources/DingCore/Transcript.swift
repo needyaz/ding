@@ -73,11 +73,13 @@ public struct MeetingRecord: Equatable, Sendable, Codable, Identifiable {
     public var speakers: [MeetingSpeaker]?
     /// Why Ding stopped it, set once the record is final; nil for a stop by hand and any other end.
     public var stopReason: TranscriptStopReason?
+    /// What the call window showed while transcribing; nil when no reading was taken.
+    public var callReadings: [CallReading]?
 
     public init(id: String, eventID: String, title: String, start: Date, end: Date, invitees: [Invitee] = [],
                 calendarTitle: String? = nil, service: String? = nil, lines: [TranscriptLine] = [],
                 isFinal: Bool = false, speechNote: SpeechProblem? = nil, speakers: [MeetingSpeaker]? = nil,
-                stopReason: TranscriptStopReason? = nil) {
+                stopReason: TranscriptStopReason? = nil, callReadings: [CallReading]? = nil) {
         self.id = id
         self.eventID = eventID
         self.title = title
@@ -91,6 +93,7 @@ public struct MeetingRecord: Equatable, Sendable, Codable, Identifiable {
         self.speechNote = speechNote
         self.speakers = speakers
         self.stopReason = stopReason
+        self.callReadings = callReadings
     }
 
     /// From the last line's end, or `end - start` when there are no lines; never negative.

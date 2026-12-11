@@ -35,6 +35,7 @@ final class MeetingsModel {
                 if m.lines[i].explicitSpeakerID == nil { m.lines[i].explicitSpeakerID = before.explicitSpeakerID }
             }
             if m.speakers == nil { m.speakers = records[index].speakers }
+            if m.callReadings == nil { m.callReadings = records[index].callReadings }
         }
         if persist { try? store.save(m) }
         if let index {

@@ -28,7 +28,8 @@ extension AppModel {
     static func test(calendar: CalendarSource? = nil, notifier: NotificationScheduling? = nil, recorder: MeetingRecorder? = nil,
                      speech: SpeechTranscribing? = nil, meetings: MeetingsModel? = nil, voices: MeetingVoices? = nil,
                      checkNotifier: CheckNotifier? = nil, voiceMemory: VoiceMemoryService? = nil,
-                     recordedMeetings: (() -> [RecordedMeeting])? = nil) -> AppModel {
+                     recordedMeetings: (() -> [RecordedMeeting])? = nil,
+                     callWindow: CallWindowReading? = nil) -> AppModel {
         let root = FileManager.default.temporaryDirectory.appendingPathComponent("DingTests-\(UUID().uuidString)", isDirectory: true)
         let speech = speech ?? FakeSpeechTranscriber()
         let recorder = recorder ?? MeetingRecorder(launcher: FakeRecorderLauncher(), root: root, speech: speech)
@@ -42,7 +43,8 @@ extension AppModel {
                                                                            setting: { Pref.checkWhoSpokeSetting }),
                              voiceMemory: voiceMemory ?? VoiceMemoryService(store: InMemoryVoiceStore(), access: FakeMeetingVoiceAccess(),
                                                                             preferences: Preferences()),
-                             recordedMeetings: recordedMeetings)  // nil: the real closure, over this model's own meetings
+                             recordedMeetings: recordedMeetings,  // nil: the real closure, over this model's own meetings
+                             callWindow: callWindow)
         model.presentMeetings = {}
         model.startsControlServer = false  // the socket belongs to the real app
         return model

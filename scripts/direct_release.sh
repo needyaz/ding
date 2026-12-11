@@ -20,12 +20,23 @@ zip="$out/Ding-$VERSION.zip"
 mkdir -p "$out"
 rm -f "$zip"
 
+# Not sandboxed: DING_DIRECT turns on the call-window names, and the app and the recorder helper get their own
+# entitlements, chosen per target by name (the other helpers keep theirs). make download-macos sets the same.
+direct_settings=(
+  'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$(inherited) DING_DIRECT'
+  'CODE_SIGN_ENTITLEMENTS=$(DING_ENT_$(TARGET_NAME:c99extidentifier))'
+  DING_ENT_Ding=Ding/DingDirect.entitlements
+  DING_ENT_ding_recorder=DingRecorderHelper/DingRecorderDirect.entitlements
+  DING_ENT_ding_mcp=DingMCPHelper/DingMCP.entitlements
+  DING_ENT_yogurt_audio=DingAudioHelper/DingAudio.entitlements
+)
+
 echo "→ archiving Ding $VERSION (build $BUILD)"
 xcodebuild archive -quiet \
   -project Ding.xcodeproj -scheme Ding -configuration Release \
   -destination 'generic/platform=macOS' -archivePath "$archive" \
   CURRENT_PROJECT_VERSION="$BUILD" MARKETING_VERSION="$VERSION" \
-  DING_BUNDLE_ID="${BUNDLE_ID:-blue.luci.Ding}" \
+  DING_BUNDLE_ID="${BUNDLE_ID:-blue.luci.Ding}" "${direct_settings[@]}" \
   -allowProvisioningUpdates \
   -authenticationKeyPath "$ASC_KEY_FILEPATH" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID"
 

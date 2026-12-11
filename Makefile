@@ -211,6 +211,12 @@ STORE_ACTION     ?=
 STORE_DRY        ?=
 DIRECT_DIR       := build/direct
 DIRECT_APP       := $(DIRECT_DIR)/export/$(APP_NAME).app
+# The download build is not sandboxed: it defines DING_DIRECT and signs the app and the recorder helper with their own
+# entitlements files, chosen per target by name; the other helpers keep theirs. scripts/direct_release.sh sets the same.
+DIRECT_SETTINGS  := 'SWIFT_ACTIVE_COMPILATION_CONDITIONS=$$(inherited) DING_DIRECT' \
+  'CODE_SIGN_ENTITLEMENTS=$$(DING_ENT_$$(TARGET_NAME:c99extidentifier))' \
+  DING_ENT_Ding=Ding/DingDirect.entitlements DING_ENT_ding_recorder=DingRecorderHelper/DingRecorderDirect.entitlements \
+  DING_ENT_ding_mcp=DingMCPHelper/DingMCP.entitlements DING_ENT_yogurt_audio=DingAudioHelper/DingAudio.entitlements
 DIRECT_AUTH      := -authenticationKeyPath $(ASC_KEY_FILEPATH) -authenticationKeyID $(ASC_KEY_ID) -authenticationKeyIssuerID $(ASC_ISSUER_ID)
 
 # Build the Developer ID-signed, notarized, stapled Ding of the checked-out commit and zip it to RELEASE_ARTIFACT.
@@ -231,7 +237,7 @@ download-macos:
 	xcodebuild archive -quiet -project $(PROJECT) -scheme $(APP_NAME) -configuration Release \
 	  -destination 'generic/platform=macOS' -archivePath $(DIRECT_DIR)/$(APP_NAME).xcarchive \
 	  CURRENT_PROJECT_VERSION=$(RELEASE_BUILD) MARKETING_VERSION=$(RELEASE_VERSION) DING_BUNDLE_ID=$(BUNDLE_ID) \
-	  -allowProvisioningUpdates $(DIRECT_AUTH)
+	  $(DIRECT_SETTINGS) -allowProvisioningUpdates $(DIRECT_AUTH)
 	xcodebuild -exportArchive -quiet -archivePath $(DIRECT_DIR)/$(APP_NAME).xcarchive -exportPath $(DIRECT_DIR)/export \
 	  -exportOptionsPlist make/ExportOptions-developer-id.plist -allowProvisioningUpdates $(DIRECT_AUTH)
 	codesign --verify --deep --strict $(DIRECT_APP)

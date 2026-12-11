@@ -81,6 +81,15 @@ public struct VoiceLibrary: Codable, Equatable, Sendable {
 
     public init(voices: [RememberedVoice] = []) { self.voices = voices }
 
+    /// The same voices in the same order; the ids, made fresh for every new voice, do not count.
+    public static func == (lhs: VoiceLibrary, rhs: VoiceLibrary) -> Bool {
+        lhs.voices.count == rhs.voices.count && zip(lhs.voices, rhs.voices).allSatisfy { a, b in
+            var b = b
+            b.id = a.id
+            return a == b
+        }
+    }
+
     private static func key(_ name: String) -> String {
         name.trimmingCharacters(in: .whitespacesAndNewlines)
             .folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil)

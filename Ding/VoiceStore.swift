@@ -14,10 +14,31 @@ protocol VoiceStoring: AnyObject {
 @MainActor
 final class FileVoiceStore: VoiceStoring {
     private let folder: URL
+    /// The voices file of an earlier sandboxed build, which erasing removes too.
+    private let legacyFile: URL?
     private var file: URL { folder.appendingPathComponent("voices.json") }
 
     init(root: URL = FileVoiceStore.defaultRoot()) {
         folder = root.appendingPathComponent("Voices", isDirectory: true)
+        legacyFile = nil
+    }
+
+    private init(folder: URL, legacyFile: URL) {
+        self.folder = folder
+        self.legacyFile = legacyFile
+    }
+
+    /// The download build's Voices folder: in the app's own Application Support folder, never the shared one.
+    static func downloadFolder(home: URL, bundleID: String) -> URL {
+        home.appendingPathComponent("Library/Application Support/\(bundleID)/Voices", isDirectory: true)
+    }
+
+    /// The store of the unsandboxed download build; erasing also clears the old sandbox container's copy.
+    static func download(home: URL, bundleID: String) -> FileVoiceStore {
+        FileVoiceStore(
+            folder: downloadFolder(home: home, bundleID: bundleID),
+            legacyFile: home.appendingPathComponent(
+                "Library/Containers/\(bundleID)/Data/Library/Application Support/Voices/voices.json"))
     }
 
     nonisolated static func defaultRoot() -> URL {
@@ -46,6 +67,7 @@ final class FileVoiceStore: VoiceStoring {
     }
 
     func erase() throws {
+        if let legacyFile, FileManager.default.fileExists(atPath: legacyFile.path) { try FileManager.default.removeItem(at: legacyFile) }
         if FileManager.default.fileExists(atPath: file.path) { try FileManager.default.removeItem(at: file) }
         let left = (try? FileManager.default.contentsOfDirectory(atPath: folder.path)) ?? []
         if left.isEmpty { try? FileManager.default.removeItem(at: folder) }

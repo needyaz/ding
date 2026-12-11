@@ -83,7 +83,7 @@ struct SettingsView: View {
             VoicesSettingsView(service: model.voiceMemory)
                 .tabItem { Label("Voices", systemImage: "waveform") }
                 .tag(SettingsTab.voices)
-            NotesTab(voiceMemory: model.voiceMemory)
+            NotesTab(voiceMemory: model.voiceMemory, callWindow: model.callWindow)
                 .tabItem { Label("Notes", systemImage: "note.text") }
                 .tag(SettingsTab.notes)
         }
@@ -258,14 +258,22 @@ struct NotesTab: View {
     /// The labels the tab renders from.
     static let rows = ["Tell voices apart", "Check who spoke"]
     static let autoTranscribeLabel = "Transcribe meetings automatically"
+    static let callNamesLabel = "Names from the call window"
 
     /// The remember switches are shown when there is a service to ask.
     var voiceMemory: VoiceMemoryService?
+    /// The download build's reader of the call window; the setting is drawn only when there is one.
+    var callWindow: CallWindowReading?
     @AppStorage(Pref.autoTranscribe) private var autoTranscribe = Pref.Default.autoTranscribe.rawValue
     @AppStorage(Pref.tellVoicesApart) private var tellVoicesApart = Pref.Default.tellVoicesApart
     @AppStorage(Pref.checkWhoSpoke) private var checkWhoSpoke = Pref.Default.checkWhoSpoke.rawValue
 
-    init(voiceMemory: VoiceMemoryService? = nil) { self.voiceMemory = voiceMemory }
+    init(voiceMemory: VoiceMemoryService? = nil, callWindow: CallWindowReading? = nil) {
+        self.voiceMemory = voiceMemory
+        self.callWindow = callWindow
+    }
+
+    var showsCallNames: Bool { callWindow != nil }
 
     var body: some View {
         Form {
@@ -279,6 +287,19 @@ struct NotesTab: View {
             if let voiceMemory {
                 Toggle("Remember voices of named people", isOn: binding(.named, voiceMemory))
                 Toggle("Remember unknown voices", isOn: binding(.unknown, voiceMemory))
+            }
+            if let callWindow {
+                LabeledContent(Self.callNamesLabel) {
+                    if callWindow.isTrusted {
+                        Text("Allowed").foregroundStyle(.secondary)
+                    } else {
+                        Button("Allow Accessibility…") {
+                            callWindow.requestAccess()
+                        }
+                    }
+                }
+                Text("Ding reads the Zoom or Teams window during a meeting to put the speakers' names on their voices.")
+                    .font(.caption).foregroundStyle(.secondary)
             }
         }
         .formStyle(.grouped)

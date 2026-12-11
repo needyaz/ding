@@ -50,6 +50,13 @@ final class AppModel {
     let voices: MeetingVoices
     let voiceMemory: VoiceMemoryService
     let checkNotifier: CheckNotifier
+    /// Reads the Zoom or Teams call window; nil in the App Store build and, unless one is passed in, under tests.
+    let callWindow: CallWindowReading?
+    /// How often the call window is read while transcribing.
+    static let callReadInterval: TimeInterval = 3
+    /// What the call window showed, per recording id.
+    @ObservationIgnored private var callReadings: [String: [CallReading]] = [:]
+    @ObservationIgnored private var callTimer: Task<Void, Never>?
     /// The stored meetings with their speakers, for assistants the user has allowed to read them.
     @ObservationIgnored private(set) var recordedMeetings: () -> [RecordedMeeting] = { [] }
     /// The meeting whose "Check who spoke" sheet is open.
@@ -97,7 +104,7 @@ final class AppModel {
          checkNotifier: CheckNotifier? = nil, voiceMemory: VoiceMemoryService? = nil,
          recordedMeetings: (() -> [RecordedMeeting])? = nil,
          microphone: MicrophoneUseSource? = nil, clock: @escaping () -> Date = Date.init,
-         sleepNotifications: NotificationCenter? = nil) {
+         sleepNotifications: NotificationCenter? = nil, callWindow: CallWindowReading? = nil) {
         let version = ProcessInfo.processInfo.operatingSystemVersion
         #if arch(arm64)
         let appleSilicon = true
@@ -113,6 +120,9 @@ final class AppModel {
         self.meetings = meetings ?? MeetingsModel(store: MeetingStore(root: inert ? nil : MeetingRecorder.defaultRoot()))
         if let voices {
             self.voices = voices
+            // A store or audio over this model's meetings still follows the meeting the voice work is on.
+            self.voiceStore = voices.store as? MeetingVoiceStore
+            self.themAudio = voices.audio as? FileThemAudio
         } else {
             // MeetingVoices asks for the embedder on first use and only while the setting is on; the model loads on its first print.
             let store = MeetingVoiceStore(meetings: self.meetings)
@@ -123,11 +133,25 @@ final class AppModel {
                                         isEnabled: { Pref.defaults.bool(forKey: Pref.tellVoicesApart) }, store: store)
         }
         // Under tests the real one keeps its file in a temporary folder, never the app's container.
-        self.voiceMemory = voiceMemory ?? VoiceMemoryService(
-            store: FileVoiceStore(root: LaunchEnvironment.isUnderTests
-                ? FileManager.default.temporaryDirectory.appendingPathComponent("DingVoices-\(UUID().uuidString)", isDirectory: true)
-                : FileVoiceStore.defaultRoot()),
-            access: self.meetings, preferences: Preferences())
+        let voiceStore: FileVoiceStore
+        if LaunchEnvironment.isUnderTests {
+            voiceStore = FileVoiceStore(root: FileManager.default.temporaryDirectory
+                .appendingPathComponent("DingVoices-\(UUID().uuidString)", isDirectory: true))
+        } else if AppInfo.isDownloadBuild, let bundleID = Bundle.main.bundleIdentifier {
+            voiceStore = .download(home: FileManager.default.homeDirectoryForCurrentUser, bundleID: bundleID)
+        } else {
+            voiceStore = FileVoiceStore(root: FileVoiceStore.defaultRoot())
+        }
+        self.voiceMemory = voiceMemory ?? VoiceMemoryService(store: voiceStore, access: self.meetings, preferences: Preferences())
+        if let callWindow {
+            self.callWindow = callWindow
+        } else {
+            #if DING_DIRECT
+            self.callWindow = inert ? nil : AccessibilityCallWindow()
+            #else
+            self.callWindow = nil
+            #endif
+        }
         self.checkNotifier = checkNotifier ?? CheckNotifier(
             notifier: LaunchEnvironment.isUnderTests ? InertCheckNotifier() : UserCheckNotifier(),
             setting: { Pref.checkWhoSpokeSetting })
@@ -161,6 +185,7 @@ final class AppModel {
             MainActor.assumeIsolated { self?.stopTranscribing(.macAsleep) }
         }
         watchRecording()
+        watchPhase()
     }
 
     deinit {
@@ -237,6 +262,73 @@ final class AppModel {
         }
     }
 
+    /// Reads the call window every `callReadInterval` while a transcription is starting or recording.
+    private func watchPhase() {
+        withObservationTracking { _ = recorder.phase } onChange: { [weak self] in
+            Task { @MainActor in
+                self?.phaseChanged()
+                self?.watchPhase()
+            }
+        }
+    }
+
+    private func phaseChanged() {
+        let active: Bool
+        switch recorder.phase {
+        case .starting, .recording: active = true
+        default: active = false
+        }
+        guard active, callWindow != nil else {
+            if !active { callTimer?.cancel(); callTimer = nil }
+            return
+        }
+        guard callTimer == nil else { return }
+        callTimer = Task { [weak self] in
+            while !Task.isCancelled {
+                try? await Task.sleep(for: .seconds(Self.callReadInterval))
+                guard !Task.isCancelled, let self else { return }
+                readCallWindow()
+            }
+        }
+    }
+
+    /// Takes one reading of the call window for the recording's timeline, at `atMs` or the time since it started. Does
+    /// nothing without a reader that is trusted, a Zoom or Teams meeting being transcribed, and a window to read.
+    func readCallWindow(atMs: Int? = nil) {
+        guard let callWindow, callWindow.isTrusted, let id = recorder.current?.id,
+              let service = recorder.event?.link?.service, service == .zoom || service == .teams else { return }
+        let elapsed: Int
+        switch recorder.phase {
+        case .starting: elapsed = 0
+        case .recording(let since): elapsed = max(0, Int(Date().timeIntervalSince(since) * 1000))
+        default: return
+        }
+        guard let window = callWindow.read(service: service) else { return }
+        callReadings[id, default: []].append(CallReading(atMs: atMs ?? elapsed, window: window))
+        if var record = meetings.records.first(where: { $0.id == id }) {
+            record.callReadings = callReadings[id]
+            meetings.upsert(record, persist: false)
+        }
+    }
+
+    /// Names each other voice after the participant highlighted while it spoke, when one leads clearly; a name set by hand stays.
+    private func nameFromCallWindow(meetingID: String) {
+        guard let record = meetings.records.first(where: { $0.id == meetingID }),
+              let readings = record.callReadings, !readings.isEmpty else { return }
+        let names = CallNaming.names(lines: record.lines, readings: readings)
+        guard !names.isEmpty else { return }
+        var changed = false
+        let named = speakers(meetingID: meetingID).map { speaker -> MeetingSpeaker in
+            guard let name = names[speaker.id], !speaker.isMe, !speaker.isUserSet else { return speaker }
+            changed = true
+            var speaker = speaker
+            speaker.name = name
+            speaker.isGuess = false
+            return speaker
+        }
+        if changed { meetings.saveSpeakers(meetingID: meetingID, speakers: named, lines: record.lines) }
+    }
+
     /// Saves the growing transcript, at most once per `saveInterval`; the last change waits its turn.
     private func recordingChanged() {
         guard let record = recorder.current, !record.isFinal else { return }
@@ -277,6 +369,7 @@ final class AppModel {
             followRecording(record.id, files: files)
             voices.statusMeetingID = record.id
             await voices.meetingEnded()
+            nameFromCallWindow(meetingID: record.id)
             voiceMemory.meetingEnded(id: record.id)
         }
         voiceChain = job
@@ -303,6 +396,8 @@ final class AppModel {
             saveTask?.cancel()
             saveTask = nil
         }
+        var record = record
+        if let readings = callReadings[record.id] { record.callReadings = readings }
         meetings.upsert(record)
         checkNotifyFinished(record.id)
     }

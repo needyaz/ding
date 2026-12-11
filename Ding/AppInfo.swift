@@ -8,6 +8,15 @@ enum AppInfo {
     static let feedbackURL = reportProblemURL
     static let calendarPrivacySettingsURL = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Calendars")!
 
+    /// True only in the build made for download outside the App Store, which is not sandboxed.
+    static var isDownloadBuild: Bool {
+        #if DING_DIRECT
+        true
+        #else
+        false
+        #endif
+    }
+
     /// Swapped for a fake bundle in tests; read on every access.
     nonisolated(unsafe) static var bundle: Bundle = .main
 
