@@ -287,14 +287,15 @@ final class AppModel {
             while !Task.isCancelled {
                 try? await Task.sleep(for: .seconds(Self.callReadInterval))
                 guard !Task.isCancelled, let self else { return }
-                readCallWindow()
+                await readCallWindow()
             }
         }
     }
 
     /// Takes one reading of the call window for the recording's timeline, at `atMs` or the time since it started. Does
     /// nothing without a reader that is trusted, a Zoom or Teams meeting being transcribed, and a window to read.
-    func readCallWindow(atMs: Int? = nil) {
+    /// The Accessibility walk runs off the main actor; the reading is stored once it returns.
+    func readCallWindow(atMs: Int? = nil) async {
         guard let callWindow, callWindow.isTrusted, let id = recorder.current?.id,
               let service = recorder.event?.link?.service, service == .zoom || service == .teams else { return }
         let elapsed: Int
@@ -303,7 +304,8 @@ final class AppModel {
         case .recording(let since): elapsed = max(0, Int(Date().timeIntervalSince(since) * 1000))
         default: return
         }
-        guard let window = callWindow.read(service: service) else { return }
+        let window = await Task.detached { callWindow.read(service: service) }.value
+        guard let window else { return }
         callReadings[id, default: []].append(CallReading(atMs: atMs ?? elapsed, window: window))
         if var record = meetings.records.first(where: { $0.id == id }) {
             record.callReadings = callReadings[id]

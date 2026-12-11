@@ -6,14 +6,19 @@ import DingCore
 @MainActor
 final class FakeCallWindow: CallWindowReading {
     var isTrusted = true
-    var snapshot: CallWindowSnapshot? = CallWindowSnapshot(participants: ["Ana", "Ben"])
-    private(set) var reads = 0
+    nonisolated(unsafe) var snapshot: CallWindowSnapshot? = CallWindowSnapshot(participants: ["Ana", "Ben"])
+    nonisolated(unsafe) private(set) var reads = 0
+    /// When set, a read waits on it, as a call app that is slow to answer would.
+    nonisolated(unsafe) var gate: DispatchSemaphore?
+    nonisolated(unsafe) private(set) var readOnMainThread: Bool?
     private(set) var accessRequests = 0
 
     func requestAccess() { accessRequests += 1 }
 
-    func read(service: MeetingService) -> CallWindowSnapshot? {
+    nonisolated func read(service: MeetingService) -> CallWindowSnapshot? {
         reads += 1
+        readOnMainThread = Thread.isMainThread
+        gate?.wait()
         return snapshot
     }
 }
@@ -64,7 +69,7 @@ final class AppModelCallNamesTests: IsolatedDefaultsTestCase {
         speech.sessions[1].say([them(1000, 1), them(3000, 2)])
         for (at, name) in readings {
             window.snapshot = CallWindowSnapshot(participants: ["Ana", "Ben"], speaking: name)
-            model.readCallWindow(atMs: at)
+            await model.readCallWindow(atMs: at)
         }
         try await whileRecording()
         let id = try XCTUnwrap(model.recorder.current?.id)
@@ -124,7 +129,7 @@ final class AppModelCallNamesTests: IsolatedDefaultsTestCase {
         launcher.emitLine("{\"t\":\"level\",\"me\":0,\"them\":0}")
         speech.sessions[1].say([them(1000, 1)])
         window.snapshot = CallWindowSnapshot(participants: ["Ana", "Ben"], speaking: "Ben", ownName: "ben")
-        model.readCallWindow(atMs: 1500)
+        await model.readCallWindow(atMs: 1500)
         let id = try XCTUnwrap(model.recorder.current?.id)
         let files = try XCTUnwrap(model.recorder.files)
         for url in [files.me, files.them] { try Data("x".utf8).write(to: url) }
@@ -147,10 +152,31 @@ final class AppModelCallNamesTests: IsolatedDefaultsTestCase {
     func testOnlyZoomAndTeamsMeetingsBeingTranscribedAreRead() async throws {
         let window = FakeCallWindow()
         let (model, launcher, _) = model(window: window, link: false)
-        model.readCallWindow(atMs: 0)  // not transcribing
+        await model.readCallWindow(atMs: 0)  // not transcribing
         model.startRecording()
-        model.readCallWindow(atMs: 0)  // no meeting link
+        await model.readCallWindow(atMs: 0)  // no meeting link
         XCTAssertEqual(window.reads, 0)
+        model.stopRecording()
+        launcher.exit(0)
+    }
+
+    func testTheWindowIsReadOffTheMainActor() async throws {
+        let window = FakeCallWindow()
+        let gate = DispatchSemaphore(value: 0)
+        window.gate = gate
+        let (model, launcher, speech) = model(window: window)
+        model.startRecording()
+        try await wait { speech.sessions.count == 2 }
+        launcher.emitLine("{\"t\":\"level\",\"me\":0,\"them\":0}")
+        let reading = Task { await model.readCallWindow(atMs: 1200) }
+        try await wait { window.reads == 1 }
+        // The read is still waiting on the call app; the main actor runs other work meanwhile.
+        var didOtherWork = false
+        await MainActor.run { didOtherWork = true }
+        XCTAssertTrue(didOtherWork)
+        gate.signal()
+        await reading.value
+        XCTAssertEqual(window.readOnMainThread, false)
         model.stopRecording()
         launcher.exit(0)
     }

@@ -8,8 +8,8 @@ protocol CallWindowReading: AnyObject {
     var isTrusted: Bool { get }
     /// Asks for the permission: the system prompt, then System Settings' Accessibility list.
     func requestAccess()
-    /// nil when no call window is found.
-    func read(service: MeetingService) -> CallWindowSnapshot?
+    /// nil when no call window is found. Not on the main actor: it may block while the call app answers.
+    nonisolated func read(service: MeetingService) -> CallWindowSnapshot?
 }
 
 #if DING_DIRECT
@@ -21,7 +21,7 @@ import ApplicationServices
 @MainActor
 final class AccessibilityCallWindow: CallWindowReading {
     private static let settingsURL = URL(string: "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")!
-    private static let nodeLimit = 3000
+    private nonisolated static let nodeLimit = 3000
 
     var isTrusted: Bool { AXIsProcessTrusted() }
 
@@ -30,8 +30,8 @@ final class AccessibilityCallWindow: CallWindowReading {
         NSWorkspace.shared.open(Self.settingsURL)
     }
 
-    func read(service: MeetingService) -> CallWindowSnapshot? {
-        guard isTrusted else { return nil }
+    nonisolated func read(service: MeetingService) -> CallWindowSnapshot? {
+        guard AXIsProcessTrusted() else { return nil }
         let ids: [String]
         switch service {
         case .zoom: ids = ["us.zoom.xos"]
@@ -74,19 +74,19 @@ final class AccessibilityCallWindow: CallWindowReading {
         return name.isEmpty ? nil : (name, isSpeaking, isMe)
     }
 
-    private static func value(_ element: AXUIElement, _ attribute: String) -> AnyObject? {
+    private nonisolated static func value(_ element: AXUIElement, _ attribute: String) -> AnyObject? {
         var out: CFTypeRef?
         return AXUIElementCopyAttributeValue(element, attribute as CFString, &out) == .success ? out : nil
     }
 
-    private static func label(_ element: AXUIElement) -> String? {
+    private nonisolated static func label(_ element: AXUIElement) -> String? {
         for attribute in [kAXDescriptionAttribute, kAXTitleAttribute] {
             if let text = value(element, attribute) as? String, !text.isEmpty { return text }
         }
         return nil
     }
 
-    private static func firstText(_ element: AXUIElement) -> String? {
+    private nonisolated static func firstText(_ element: AXUIElement) -> String? {
         for child in value(element, kAXChildrenAttribute) as? [AXUIElement] ?? [] {
             if let text = (value(child, kAXValueAttribute) as? String) ?? label(child), !text.isEmpty { return text }
         }
