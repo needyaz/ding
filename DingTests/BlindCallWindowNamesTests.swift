@@ -5,11 +5,11 @@ import DingCore
 @MainActor
 private final class FakeWindowReader: CallWindowReading {
     var isTrusted: Bool
-    var snapshot: CallWindowSnapshot?
-    private(set) var reads = 0
+    nonisolated(unsafe) var snapshot: CallWindowSnapshot?
+    nonisolated(unsafe) private(set) var reads = 0
     init(trusted: Bool) { isTrusted = trusted }
     func requestAccess() {}
-    func read(service: MeetingService) -> CallWindowSnapshot? {
+    nonisolated func read(service: MeetingService) -> CallWindowSnapshot? {
         reads += 1
         return snapshot
     }
@@ -70,7 +70,7 @@ final class BlindCallWindowNamesTests: IsolatedDefaultsTestCase {
         for url in [files.me, files.them] { try Data("x".utf8).write(to: url) }
         for (at, who) in readings {
             reader.snapshot = window(speaking: who)
-            model.readCallWindow(atMs: at)
+            await model.readCallWindow(atMs: at)
         }
         speech.sessions[1].say(spans.map { TranscriptLine(startMs: $0.1, endMs: $0.2, track: .them, text: "t\($0.1)") })
         model.stopRecording()
