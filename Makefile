@@ -97,6 +97,26 @@ build: generate
 	@mkdir -p $(LOG_DIR)
 	@$(WITHIN) $(XCODEBUILD) -quiet build >$(LOG_DIR)/build.log 2>&1 || { tail -n 40 $(LOG_DIR)/build.log; echo "FAIL: xcodebuild build failed, see $(LOG_DIR)/build.log"; exit 1; }
 
+# An unsigned Release archive for a machine that signs it afterwards. It needs no key and no keychain. Derived data stays in
+# build/unsigned: PICARD_OUT_DIR holds the archive only. With no signing, the team identifier prefix is empty, so it is set
+# here (the team ID is in project.yml, not a secret) and the app group in Info.plist keeps its team prefix.
+UNSIGNED_TEAM_PREFIX ?= 46XLY7Y9P8.
+UNSIGNED_VERSION     ?= 1.0.19
+
+.PHONY: unsigned-macos
+## [Build] Unsigned Release archive at PICARD_OUT_DIR/app.xcarchive, build number PICARD_BUILD_NUMBER (no key, no keychain)
+unsigned-macos: generate
+	@test -n "$(PICARD_OUT_DIR)" || { echo "FAIL: PICARD_OUT_DIR is empty: nothing was built"; exit 1; }
+	@test -n "$(PICARD_BUILD_NUMBER)" || { echo "FAIL: PICARD_BUILD_NUMBER is empty: nothing was built"; exit 1; }
+	@mkdir -p $(LOG_DIR) "$(PICARD_OUT_DIR)"
+	@rm -rf "$(PICARD_OUT_DIR)/app.xcarchive"
+	@$(WITHIN) xcodebuild archive -project $(PROJECT) -scheme $(APP_NAME) -configuration Release -destination 'generic/platform=macOS' \
+	  -derivedDataPath $(BUILD_DIR)/unsigned -archivePath "$(PICARD_OUT_DIR)/app.xcarchive" \
+	  CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY= DEVELOPMENT_TEAM= \
+	  CURRENT_PROJECT_VERSION=$(PICARD_BUILD_NUMBER) MARKETING_VERSION=$(UNSIGNED_VERSION) 'TeamIdentifierPrefix=$(UNSIGNED_TEAM_PREFIX)' \
+	  >$(LOG_DIR)/unsigned-macos.log 2>&1 || { tail -n 40 $(LOG_DIR)/unsigned-macos.log; echo "FAIL: the unsigned archive failed, see $(LOG_DIR)/unsigned-macos.log"; exit 1; }
+	@test -d "$(PICARD_OUT_DIR)/app.xcarchive" || { echo "FAIL: xcodebuild left no archive"; exit 1; }
+
 .PHONY: screenshots
 ## [Build] Render the App Store screenshots from the real views with fixture data (quits a running Ding)
 screenshots: build stop
