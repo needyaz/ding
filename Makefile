@@ -29,6 +29,23 @@ XCODEBUILD_DEV := xcodebuild -project $(PROJECT) -scheme $(APP_NAME) -configurat
 # Plain assignment, so a COVERAGE variable in the environment cannot change it; only the command line can.
 COVERAGE := NO
 
+# Tool paths come from the environment when it names them (XCODEGEN=/opt/x/xcodegen make build). A failed check prints one
+# line starting FAIL:, keeps its full output in the log folder (PICARD_LOG_DIR, else build/logs), and every command that can
+# wait runs under a deadline (DEADLINE seconds, the whole command killed when it passes).
+XCODEGEN ?= xcodegen
+DENO     ?= deno
+SWIFT    ?= swift
+PERL     ?= perl
+DEADLINE ?= 3000
+LOG_DIR  := $(if $(PICARD_LOG_DIR),$(PICARD_LOG_DIR),$(BUILD_DIR)/logs)
+WITHIN   := $(PERL) -e 'alarm shift; exec @ARGV or die "exec failed\n"' $(DEADLINE)
+NEED_DENO = @command -v $(DENO) >/dev/null 2>&1 || { echo "FAIL: deno not found (install it, or set DENO to its path)"; exit 1; }
+
+# The unit tests are not hosted in the app (the check user has no desktop session, so testmanagerd cannot be reached):
+# the bundle is built with build-for-testing and run directly by xctest.
+TEST_PRODUCTS := $(BUILD_DIR)/Build/Products/Debug
+UNIT_BUNDLE   := $(TEST_PRODUCTS)/DingTests.xctest
+
 .DEFAULT_GOAL := help
 
 # Per-machine identity, gitignored (see make/local.*.mk.example and DISTRIBUTION.md). Defaults to a dev box.
@@ -77,7 +94,8 @@ logs:
 .PHONY: build
 ## [Build] Build the debug app into ./build
 build: generate
-	$(XCODEBUILD) -quiet build
+	@mkdir -p $(LOG_DIR)
+	@$(WITHIN) $(XCODEBUILD) -quiet build >$(LOG_DIR)/build.log 2>&1 || { tail -n 40 $(LOG_DIR)/build.log; echo "FAIL: xcodebuild build failed, see $(LOG_DIR)/build.log"; exit 1; }
 
 .PHONY: screenshots
 ## [Build] Render the App Store screenshots from the real views with fixture data (quits a running Ding)
@@ -98,8 +116,8 @@ screenshots: build stop
 .PHONY: generate
 ## [Build] Regenerate Ding.xcodeproj from project.yml
 generate:
-	@command -v xcodegen >/dev/null 2>&1 || { echo "xcodegen not installed — run: brew install xcodegen"; exit 1; }
-	@xcodegen generate --quiet
+	@command -v $(XCODEGEN) >/dev/null 2>&1 || { echo "FAIL: xcodegen not found (install it, or set XCODEGEN to its path)"; exit 1; }
+	@$(WITHIN) $(XCODEGEN) generate --quiet || { echo "FAIL: xcodegen could not generate $(PROJECT) from project.yml"; exit 1; }
 
 .PHONY: xcode
 ## [Build] Open the project in Xcode
@@ -116,71 +134,79 @@ clean: stop
 # ---------------------------------------------------------------------------
 
 .PHONY: test
-## [Tests] Run everything: core unit tests, the app tests, the store-listing tool tests, then the bundle check
-test: test-core test-app test-listing test-bundle
+## [Tests] Host unit tests: core unit tests and the store-listing tool tests (nothing that needs the Mac app; see test-apple)
+test: test-core test-listing
+
+.PHONY: test-apple
+## [Tests] Everything that needs the Mac app: the app tests (unhosted, run by xctest) and the Release bundle check
+test-apple: test-app test-bundle
 
 .PHONY: test-bundle
 ## [Tests] Release build of Ding.app (unsigned): every @rpath library of the app and its helpers resolves inside the bundle
 test-bundle: generate
-	@command -v deno >/dev/null 2>&1 || { echo "deno not installed — run: brew install deno"; exit 1; }
-	xcodebuild -project $(PROJECT) -scheme $(APP_NAME) -configuration Release -derivedDataPath $(BUILD_DIR)/bundle-check CODE_SIGNING_ALLOWED=NO build
-	deno run --allow-read --allow-run=otool scripts/bundle_check.ts $(BUILD_DIR)/bundle-check/Build/Products/Release/$(APP_NAME).app
+	$(NEED_DENO)
+	@mkdir -p $(LOG_DIR)
+	@$(WITHIN) xcodebuild -project $(PROJECT) -scheme $(APP_NAME) -configuration Release -derivedDataPath $(BUILD_DIR)/bundle-check CODE_SIGNING_ALLOWED=NO build >$(LOG_DIR)/bundle-build.log 2>&1 || { tail -n 40 $(LOG_DIR)/bundle-build.log; echo "FAIL: the Release build failed, see $(LOG_DIR)/bundle-build.log"; exit 1; }
+	@$(WITHIN) $(DENO) run --allow-read --allow-run=otool scripts/bundle_check.ts $(BUILD_DIR)/bundle-check/Build/Products/Release/$(APP_NAME).app || { echo "FAIL: the app bundle check found a library that does not resolve inside the bundle"; exit 1; }
 
 .PHONY: test-listing
 ## [Tests] Store-listing tools (Deno): diff/plan logic, Apple's limits, and a check of listing/ (offline, no credentials)
 test-listing: listing-check
-	@command -v deno >/dev/null 2>&1 || { echo "deno not installed — run: brew install deno"; exit 1; }
-	deno test --allow-read --allow-run=make scripts/
+	$(NEED_DENO)
+	@$(WITHIN) $(DENO) test --allow-read --allow-run=make scripts/ || { echo "FAIL: the store-listing tool tests failed"; exit 1; }
 
 .PHONY: listing-check
 ## [Build] Validate listing/ (metadata.json, app.json, screenshots) against Apple's limits (offline)
 listing-check:
-	@command -v deno >/dev/null 2>&1 || { echo "deno not installed — run: brew install deno"; exit 1; }
-	@deno run --allow-read --allow-env scripts/listing_metadata.ts check
-	@deno run --allow-read scripts/listing_screenshots.ts check
-	@deno run --allow-read scripts/store_setup.ts check
+	$(NEED_DENO)
+	@$(WITHIN) $(DENO) run --allow-read --allow-env scripts/listing_metadata.ts check || { echo "FAIL: listing/metadata.json breaks Apple's limits"; exit 1; }
+	@$(WITHIN) $(DENO) run --allow-read scripts/listing_screenshots.ts check || { echo "FAIL: listing/ screenshots break Apple's limits"; exit 1; }
+	@$(WITHIN) $(DENO) run --allow-read scripts/store_setup.ts check || { echo "FAIL: listing/app.json breaks Apple's limits"; exit 1; }
 
 .PHONY: test-core
 ## [Tests] DingCore unit tests (link detection, opener routing, grouping, scheduling)
 test-core:
-	swift test
+	@mkdir -p $(LOG_DIR)
+	@$(WITHIN) $(SWIFT) test >$(LOG_DIR)/test-core.log 2>&1 || { tail -n 40 $(LOG_DIR)/test-core.log; echo "FAIL: swift test failed, see $(LOG_DIR)/test-core.log"; exit 1; }
 
 .PHONY: test-app
-## [Tests] App-layer tests hosted in Ding Dev (quits only this checkout's Ding Dev first, never the installed Ding)
+## [Tests] App-layer tests: build-for-testing, then the unhosted bundle run by xctest (quits only this checkout's Ding Dev first, never the installed Ding)
 test-app: generate
 	@# Anchored at the start of the command line, so the shell running this recipe is not matched.
 	@# The build folder by its real path (symbolic links resolved, also when it does not exist yet), regex characters escaped.
 	@b='$(subst ','\'',$(abspath $(BUILD_DIR)))'; if [ -d "$$b" ]; then real=$$(cd "$$b" && pwd -P); else real=$$(cd "$$(dirname "$$b")" 2>/dev/null && pwd -P)/$$(basename "$$b"); fi; \
 	  pat=$$(printf '%s' "$$real" | sed 's/[].*^$$+?(){}|\\/[]/\\&/g'); \
 	  pkill -f "^$$pat/.*/$(DEV_APP_NAME)" || true
-	@rm -rf $(BUILD_DIR)/test.xcresult
-	$(XCODEBUILD_DEV) -quiet test -destination 'platform=macOS' -enableCodeCoverage $(COVERAGE) -resultBundlePath $(BUILD_DIR)/test.xcresult || { status=$$?; \
-		echo "Failing tests:"; \
-		if list=$$(xcrun xcresulttool get test-results tests --path $(BUILD_DIR)/test.xcresult 2>/dev/null | \
-			osascript -l JavaScript -e 'var d=$$.NSFileHandle.fileHandleWithStandardInput.readDataToEndOfFile;var j=JSON.parse(ObjC.unwrap($$.NSString.alloc.initWithDataEncoding(d,4)));var o=[];function w(n,s){if(n.nodeType=="Test Suite")s=n.name;if(n.nodeType=="Test Case"&&n.result=="Failed"){var m=(n.children||[]).filter(function(c){return c.nodeType=="Failure Message"}).map(function(c){return c.name}).join("; ");o.push("  "+s+"."+n.name+(m?": "+m:""))}(n.children||[]).forEach(function(c){w(c,s)})}(j.testNodes||[]).forEach(function(n){w(n,"")});o.join("\n")' 2>/dev/null); then \
-			if [ -n "$$list" ]; then echo "$$list"; else echo "  (no failed test case found; the run failed before or outside a test, see the output above)"; fi; \
-		else echo "  (result bundle could not be read)"; fi; \
-		exit $$status; }
+	@# Not `xcodebuild test`: with no desktop session testmanagerd cannot be reached. The bundle is built, then run directly.
+	@rm -f $(LOG_DIR)/ding-*.profraw
+	@$(MAKE) --no-print-directory build-for-testing COVERAGE=$(COVERAGE)
+	@test -d $(UNIT_BUNDLE) || { echo "FAIL: build-for-testing built no $(UNIT_BUNDLE)"; exit 1; }
+	@LLVM_PROFILE_FILE='$(abspath $(LOG_DIR))/ding-%p.profraw' DYLD_FRAMEWORK_PATH='$(abspath $(TEST_PRODUCTS))' $(WITHIN) xcrun xctest $(UNIT_BUNDLE) >$(LOG_DIR)/xctest.log 2>&1 || { \
+		echo "Failing tests:"; grep -E ': error: ' $(LOG_DIR)/xctest.log | head -n 60; tail -n 5 $(LOG_DIR)/xctest.log; \
+		echo "FAIL: the app tests failed or did not finish, see $(LOG_DIR)/xctest.log"; exit 1; }
+	@grep -Eq 'Executed [1-9][0-9]* tests?, with 0 failures' $(LOG_DIR)/xctest.log || { tail -n 5 $(LOG_DIR)/xctest.log; echo "FAIL: xctest ran no test, see $(LOG_DIR)/xctest.log"; exit 1; }
 
 .PHONY: build-for-testing
-## [Build] Compile Ding Dev and the unit-test targets without running anything (unsigned, no provisioning)
+## [Build] Compile Ding Dev and the unit-test bundle without running anything (unsigned, no provisioning)
 build-for-testing: generate
-	$(subst -allowProvisioningUpdates,,$(XCODEBUILD_DEV)) build-for-testing -destination 'platform=macOS' CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO
+	@mkdir -p $(LOG_DIR)
+	@$(WITHIN) $(subst -allowProvisioningUpdates,,$(XCODEBUILD_DEV)) -quiet build-for-testing -destination 'platform=macOS' -enableCodeCoverage $(COVERAGE) CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO >$(LOG_DIR)/build-for-testing.log 2>&1 || { tail -n 40 $(LOG_DIR)/build-for-testing.log; echo "FAIL: xcodebuild build-for-testing failed, see $(LOG_DIR)/build-for-testing.log"; exit 1; }
 
 .PHONY: coverage
 ## [Tests] Run all tests and print line coverage for core and app
 coverage: stop-dev
-	@swift test --enable-code-coverage >/dev/null 2>&1 || { echo "core tests failed — run: make test-core"; exit 1; }
+	@mkdir -p $(LOG_DIR)
+	@$(WITHIN) $(SWIFT) test --enable-code-coverage >$(LOG_DIR)/coverage-core.log 2>&1 || { tail -n 40 $(LOG_DIR)/coverage-core.log; echo "FAIL: the core tests failed, see $(LOG_DIR)/coverage-core.log"; exit 1; }
 	@echo "── DingCore (swift test) ──"
 	@xcrun llvm-cov report .build/arm64-apple-macosx/debug/DingCorePackageTests.xctest/Contents/MacOS/DingCorePackageTests \
 	  -instr-profile=.build/arm64-apple-macosx/debug/codecov/default.profdata -ignore-filename-regex='Tests|\.build' \
 	  | awk '$$1 ~ /\.swift$$|^TOTAL$$/ {printf "  %-28s %8s\n", $$1, $$10}'
-	@$(MAKE) --no-print-directory test-app COVERAGE=YES >/dev/null 2>&1 || { echo "app tests failed — run: make test-app"; exit 1; }
-	@echo "── Ding app (xcodebuild test) ──"
-	@xcrun xccov view --report --files-for-target "$(DEV_APP_NAME).app" $(BUILD_DIR)/test.xcresult 2>/dev/null \
-	  | awk '$$2 ~ /\.swift$$/ {n=split($$2, p, "/"); printf "  %-28s %8s %s\n", p[n], $$4, $$5}'
-	@xcrun xccov view --report --only-targets $(BUILD_DIR)/test.xcresult 2>/dev/null \
-	  | awk '$$2 == "$(DEV_APP_NAME).app" || $$1 == "$(DEV_APP_NAME).app" {printf "  %-28s %8s %s\n", "TOTAL", $$(NF-1), $$NF}'
+	@$(MAKE) --no-print-directory test-app COVERAGE=YES >$(LOG_DIR)/coverage-app.log 2>&1 || { tail -n 40 $(LOG_DIR)/coverage-app.log; echo "FAIL: the app tests failed, see $(LOG_DIR)/coverage-app.log"; exit 1; }
+	@xcrun llvm-profdata merge -sparse $(LOG_DIR)/ding-*.profraw -o $(BUILD_DIR)/ding.profdata || { echo "FAIL: the app tests wrote no coverage data"; exit 1; }
+	@echo "── Ding app (xctest) ──"
+	@xcrun llvm-cov report $(UNIT_BUNDLE)/Contents/MacOS/DingTests -instr-profile=$(BUILD_DIR)/ding.profdata \
+	  -ignore-filename-regex='DingTests/|Tests/|\.build|SourcePackages|DerivedSources|Vendor' \
+	  | awk '$$1 ~ /\.swift$$|^TOTAL$$/ {printf "  %-28s %8s\n", $$1, $$10}'
 
 # ---------------------------------------------------------------------------
 # Release (build box only)

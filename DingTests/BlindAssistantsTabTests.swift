@@ -1,6 +1,5 @@
 import SwiftUI
 import XCTest
-@testable import Ding
 
 @MainActor
 final class BlindAssistantsTabTests: IsolatedDefaultsTestCase {

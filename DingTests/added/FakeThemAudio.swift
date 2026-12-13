@@ -1,5 +1,4 @@
 import Foundation
-@testable import Ding
 
 /// Stands in for the other side's recording: samples from an in-memory table, or nothing.
 final class FakeThemAudio: ThemAudioSource, @unchecked Sendable {

@@ -1,6 +1,5 @@
 import XCTest
 import DingCore
-@testable import Ding
 
 final class PreferencesTests: IsolatedDefaultsTestCase {
     func testRegisteredDefaults() {

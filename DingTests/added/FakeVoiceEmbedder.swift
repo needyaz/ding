@@ -1,6 +1,5 @@
 import Foundation
 import DingCore
-@testable import Ding
 
 /// Stands in for the voice model: a print that has a 1 at the index given by the first sample.
 final class FakeVoiceEmbedder: VoiceEmbedding, @unchecked Sendable {

@@ -1,7 +1,6 @@
 import XCTest
 import DingCore
 import DingIPC
-@testable import Ding
 
 /// What assistants see through the control service is what the user's calendar selection and dropdown filters leave.
 @MainActor

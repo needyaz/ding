@@ -1,6 +1,5 @@
 import SwiftUI
 import XCTest
-@testable import Ding
 
 @MainActor
 final class AssistantsTabTests: IsolatedDefaultsTestCase {
@@ -39,7 +38,7 @@ final class AssistantsTabTests: IsolatedDefaultsTestCase {
 
     func testTheRealBuildIncludesTheHelper() {
         // The app under test is the real bundle, so the embed step in project.yml is what makes this true.
-        XCTAssertNotNil(ControlHelper.path(), "ding-mcp should be embedded in Ding.app/Contents/Helpers")
+        XCTAssertNotNil(BuiltApp.url.flatMap { ControlHelper.path(bundleURL: $0) }, "ding-mcp should be embedded in Ding.app/Contents/Helpers")
     }
 
     func testControlServerIsNotStartedByTestModels() {

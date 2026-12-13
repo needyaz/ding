@@ -1,6 +1,5 @@
 import XCTest
 import AppKit
-@testable import Ding
 
 final class MenuBarGlyphTests: XCTestCase {
     /// Renders the glyph (or any drawing) into an alpha-only bitmap.

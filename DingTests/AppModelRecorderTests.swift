@@ -1,7 +1,6 @@
 import XCTest
 import SwiftUI
 import DingCore
-@testable import Ding
 
 /// The record button, reached the way a user reaches it: the menu view over a model with events.
 @MainActor

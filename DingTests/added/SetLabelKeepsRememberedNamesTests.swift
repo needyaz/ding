@@ -1,6 +1,5 @@
 import XCTest
 import DingCore
-@testable import Ding
 
 /// Naming a voice in a later meeting relabels the same voice in an earlier meeting without stored speakers, and that
 /// meeting keeps the names the voice memory gives its other voices.

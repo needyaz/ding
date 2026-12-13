@@ -1,6 +1,5 @@
 import XCTest
 import DingCore
-@testable import Ding
 
 @MainActor
 private final class StubMicrophone: MicrophoneUseSource {

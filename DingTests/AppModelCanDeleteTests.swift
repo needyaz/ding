@@ -1,6 +1,5 @@
 import XCTest
 import DingCore
-@testable import Ding
 
 /// Deleting a meeting while its recorder run has not completed: the one recording, and an earlier one still finishing.
 @MainActor

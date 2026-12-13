@@ -31,7 +31,8 @@ Requires Xcode 26, [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew inst
 ```sh
 make menu       # pick a target (or `make` to list them)
 make run        # build and launch; look for the bell in the menu bar
-make test       # core tests, app tests, then the listing tool tests
+make test       # host unit tests: core tests, then the listing tool tests
+make test-apple # app tests (built, then run directly by xctest, unhosted), then the Release bundle check
 make coverage   # run everything and print line coverage
 make build-for-testing  # compile the app and its test targets only (unsigned, nothing runs)
 ```
@@ -54,7 +55,7 @@ build and release tooling in `DISTRIBUTION.md` are the author's and not needed t
 To use the optional AI assistant integration, open Preferences > AI Access: it shows the helper's path and the text to paste into Claude
 Desktop or Claude Code, and Ding must be running for an assistant to reach it.
 
-Releases to TestFlight are built on a separate build box: see [DISTRIBUTION.md](DISTRIBUTION.md). There is no CI; run `make test` before you push. The app tests run inside Ding, which allows one instance, so `make test` quits a running Ding first (`make run` starts it again).
+Releases to TestFlight are built on a separate build box: see [DISTRIBUTION.md](DISTRIBUTION.md). There is no CI; run `make test` and `make test-apple` before you push. The app tests are not hosted in Ding: they are built into their own bundle and run with `xcrun xctest`, so they never touch a running Ding.
 
 ## Project layout
 
@@ -64,7 +65,7 @@ Releases to TestFlight are built on a separate build box: see [DISTRIBUTION.md](
 | `Sources/DingIPC`, `Sources/DingMCP` | The socket between the app and its helper, and the MCP server. Also tested with `swift test`. |
 | `DingMCPHelper/` | `ding-mcp`, the small program that exposes the MCP server over stdio. Embedded in the app. |
 | `Ding/` | The macOS app: EventKit, timers, notifications, alert windows, SwiftUI views. |
-| `DingTests/` | App tests, hosted inside the app. |
+| `DingTests/` | App tests: one bundle that compiles the app's sources under its own module name and is run directly by `xctest` (not hosted in the app). |
 | `design/` | Icon source art and `make_icon.py`, which builds the asset catalog's icon set. |
 | `project.yml` | XcodeGen spec; `Ding.xcodeproj` is generated and not checked in. |
 

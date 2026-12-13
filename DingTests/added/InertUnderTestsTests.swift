@@ -1,5 +1,4 @@
 import XCTest
-@testable import Ding
 
 /// Under tests the app builds no real calendar store or notification scheduler.
 @MainActor

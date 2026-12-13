@@ -2,7 +2,6 @@ import AppKit
 import EventKit
 import UserNotifications
 import DingCore
-@testable import Ding
 
 final class RecordingWorkspace: WorkspaceOpening {
     enum Call: Equatable {

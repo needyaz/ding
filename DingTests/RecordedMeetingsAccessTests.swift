@@ -1,7 +1,6 @@
 import XCTest
 import DingCore
 import DingIPC
-@testable import Ding
 
 /// Recorded meetings reach an assistant only through the third switch, and only what the helper may see.
 @MainActor

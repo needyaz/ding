@@ -1,7 +1,6 @@
 import DingCore
 import DingIPC
 import XCTest
-@testable import Ding
 
 @MainActor
 final class ControlServiceTests: XCTestCase {

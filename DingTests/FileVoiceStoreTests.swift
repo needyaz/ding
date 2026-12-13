@@ -1,6 +1,5 @@
 import XCTest
 import DingCore
-@testable import Ding
 
 /// The voice file on a fresh temporary folder.
 @MainActor

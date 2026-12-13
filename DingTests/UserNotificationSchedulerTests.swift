@@ -1,7 +1,6 @@
 import XCTest
 import UserNotifications
 import DingCore
-@testable import Ding
 
 @MainActor
 final class UserNotificationSchedulerTests: XCTestCase {

@@ -1,7 +1,6 @@
 import XCTest
 import AVFoundation
 import DingCore
-@testable import Ding
 
 /// Serves the part of a line's recording that matches the asked times.
 private final class RecordingAudio: ThemAudioSource {
@@ -38,7 +37,7 @@ final class BlindVoiceEngineTests: IsolatedDefaultsTestCase {
         let a0 = try load("1272-128104-0000")
         let a6 = try load("1272-128104-0006")
         let b6 = try load("1462-170138-0006")
-        let embedder = SherpaVoiceEmbedder()
+        let embedder = SherpaVoiceEmbedder(bundle: BuiltApp.bundle ?? .main)
         let first = try embedder.embed(samples: a0)
         XCTAssertEqual(first.values.count, 192, "Expected a voice print of 192 values, got \(first.values.count)")
         let again = try embedder.embed(samples: a0)
@@ -71,7 +70,7 @@ final class BlindVoiceEngineTests: IsolatedDefaultsTestCase {
 
     func testThreeVoiceMeetingGivesTwoSpeakersNumberedByTalkTime() async throws {
         let (store, audio, lines) = try meeting()
-        let voices = MeetingVoices(embedder: { SherpaVoiceEmbedder() }, audio: audio, isEnabled: { true }, store: store)
+        let voices = MeetingVoices(embedder: { SherpaVoiceEmbedder(bundle: BuiltApp.bundle ?? .main) }, audio: audio, isEnabled: { true }, store: store)
         for line in lines { voices.lineFinalized(line) }
         await voices.meetingEnded()
         let finished: VoiceStatus = voices.status
@@ -86,7 +85,7 @@ final class BlindVoiceEngineTests: IsolatedDefaultsTestCase {
 
     func testThreeVoiceMeetingWithTheSettingOffLeavesLinesUnnumbered() async throws {
         let (store, audio, lines) = try meeting()
-        let voices = MeetingVoices(embedder: { SherpaVoiceEmbedder() }, audio: audio, isEnabled: { false }, store: store)
+        let voices = MeetingVoices(embedder: { SherpaVoiceEmbedder(bundle: BuiltApp.bundle ?? .main) }, audio: audio, isEnabled: { false }, store: store)
         for line in lines { voices.lineFinalized(line) }
         await voices.meetingEnded()
         XCTAssertTrue(store.lines.allSatisfy { $0.speakerNumber == nil },

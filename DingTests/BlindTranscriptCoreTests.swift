@@ -1,6 +1,5 @@
 import XCTest
 import DingCore
-@testable import Ding
 
 final class BlindTranscriptCoreTests: XCTestCase {
     private func line(_ ms: Int, _ track: RecorderTrack, _ text: String, end: Int? = nil) -> TranscriptLine {

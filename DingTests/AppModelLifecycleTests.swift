@@ -1,7 +1,6 @@
 import XCTest
 import AppKit
 import DingCore
-@testable import Ding
 
 @MainActor
 final class AppModelLifecycleTests: IsolatedDefaultsTestCase {

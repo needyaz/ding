@@ -1,7 +1,6 @@
 import XCTest
 import SwiftUI
 import DingCore
-@testable import Ding
 
 /// The voice work through the model: the audio stays until it is done, the setting turns it off, the window shows it.
 @MainActor

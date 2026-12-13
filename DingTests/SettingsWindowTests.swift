@@ -1,6 +1,5 @@
 import XCTest
 import AppKit
-@testable import Ding
 
 @MainActor
 final class SettingsWindowTests: XCTestCase {

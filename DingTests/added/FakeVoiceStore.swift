@@ -1,6 +1,5 @@
 import Foundation
 import DingCore
-@testable import Ding
 
 /// Keeps a meeting's lines in memory for the voice work.
 @MainActor

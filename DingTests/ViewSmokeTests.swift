@@ -1,7 +1,6 @@
 import XCTest
 import SwiftUI
 import DingCore
-@testable import Ding
 
 /// Renders each screen so a crash or layout trap in a view fails a test.
 @MainActor

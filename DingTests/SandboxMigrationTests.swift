@@ -1,6 +1,5 @@
 import XCTest
 import DingCore
-@testable import Ding
 
 /// The download build's one-time copy from the old sandbox container, on a temporary home folder.
 @MainActor

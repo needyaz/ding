@@ -1,7 +1,6 @@
 import XCTest
 import AppKit
 import DingCore
-@testable import Ding
 
 @MainActor
 private final class FakeMicrophone: MicrophoneUseSource {

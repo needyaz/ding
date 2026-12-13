@@ -1,6 +1,5 @@
 import Foundation
 import DingCore
-@testable import Ding
 
 /// Stands in for Apple's speech recognition: nothing is recognised until a test says so.
 final class FakeSpeechTranscriber: SpeechTranscribing {

@@ -1,6 +1,5 @@
 import XCTest
 import DingCore
-@testable import Ding
 
 final class BlindSpeakerEditsTests: XCTestCase {
     private func line(_ ms: Int, _ id: String, _ text: String = "x", prints: [VoicePrint]? = nil) -> TranscriptLine {

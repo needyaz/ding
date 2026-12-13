@@ -1,6 +1,5 @@
 import XCTest
 import DingCore
-@testable import Ding
 
 /// The reminders tab layout, the shipped defaults and the test models, as settled in ding-20261109-1.
 @MainActor

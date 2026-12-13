@@ -67,7 +67,10 @@ final class SherpaVoiceEmbedder: VoiceEmbedding, @unchecked Sendable {
     private let lock = NSLock()
     private var extractor: OpaquePointer?
 
-    init() {}
+    /// The bundle that carries the model under Voices: the app's own, unless a test points at the built app.
+    private let bundle: Bundle
+
+    init(bundle: Bundle = .main) { self.bundle = bundle }
 
     deinit {
         if let extractor { SherpaOnnxDestroySpeakerEmbeddingExtractor(extractor) }
@@ -99,7 +102,7 @@ final class SherpaVoiceEmbedder: VoiceEmbedding, @unchecked Sendable {
     /// Loads the bundled model on first use. Called with the lock held.
     private func loadedExtractor() throws -> OpaquePointer {
         if let extractor { return extractor }
-        guard let path = Bundle.main.path(forResource: "titanet-large-en", ofType: "onnx", inDirectory: "Voices") else {
+        guard let path = bundle.path(forResource: "titanet-large-en", ofType: "onnx", inDirectory: "Voices") else {
             throw Failure(description: "The voice model is not in the app.")
         }
         let created: OpaquePointer? = path.withCString { model in

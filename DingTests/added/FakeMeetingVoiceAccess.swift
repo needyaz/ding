@@ -1,6 +1,5 @@
 import Foundation
 import DingCore
-@testable import Ding
 
 /// Holds meetings' voices as plain values and records the labels set.
 @MainActor

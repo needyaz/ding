@@ -1,7 +1,6 @@
 import XCTest
 import EventKit
 import DingCore
-@testable import Ding
 
 final class CalendarStoreMappingTests: XCTestCase {
     private let store = EKEventStore()

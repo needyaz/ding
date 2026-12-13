@@ -1,6 +1,5 @@
 import XCTest
 import DingCore
-@testable import Ding
 
 /// Holds a start open until the test answers it, like an engine that takes time to come up.
 private final class StartGate {

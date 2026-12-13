@@ -2,8 +2,11 @@ import Foundation
 import DingCore
 
 enum LaunchEnvironment {
-    /// True when the process is the host of an XCTest run.
-    static var isUnderTests: Bool { isUnderTests(environment: ProcessInfo.processInfo.environment) }
+    /// True when the process is the host of an XCTest run, or the XCTest runner itself (`xcrun xctest`, which sets no
+    /// configuration file: the unit tests run that way, with the app's code compiled into the test bundle).
+    static var isUnderTests: Bool {
+        isUnderTests(environment: ProcessInfo.processInfo.environment) || NSClassFromString("XCTestCase") != nil
+    }
 
     static func isUnderTests(environment: [String: String]) -> Bool {
         environment["XCTestConfigurationFilePath"] != nil

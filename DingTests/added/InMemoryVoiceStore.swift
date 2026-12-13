@@ -1,6 +1,5 @@
 import Foundation
 import DingCore
-@testable import Ding
 
 /// Keeps the remembered voices in memory.
 @MainActor

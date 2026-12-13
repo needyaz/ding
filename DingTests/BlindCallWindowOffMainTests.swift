@@ -1,6 +1,5 @@
 import XCTest
 import DingCore
-@testable import Ding
 
 private final class ScanLog: @unchecked Sendable {
     private let lock = NSLock()

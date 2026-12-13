@@ -1,7 +1,6 @@
 import DingCore
 import DingIPC
 import XCTest
-@testable import Ding
 
 /// The real listener and socket, in the app's sandbox, with a service behind it.
 @MainActor

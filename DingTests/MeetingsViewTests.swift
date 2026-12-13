@@ -1,7 +1,6 @@
 import XCTest
 import SwiftUI
 import DingCore
-@testable import Ding
 
 /// Builds the Meetings window and the menu's button without opening a window or touching speech recognition.
 @MainActor

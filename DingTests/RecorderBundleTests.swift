@@ -4,14 +4,14 @@ import XCTest
 final class RecorderBundleTests: XCTestCase {
     func testInfoPlistCarriesBothUsageTexts() {
         for key in ["NSMicrophoneUsageDescription", "NSAudioCaptureUsageDescription"] {
-            let text = Bundle.main.object(forInfoDictionaryKey: key) as? String
+            let text = BuiltApp.bundle?.object(forInfoDictionaryKey: key) as? String
             XCTAssertFalse(text?.isEmpty ?? true, "\(key) is missing")
             XCTAssertTrue(text?.contains("Ding") ?? false, "\(key) should name Ding")
         }
     }
 
     func testRecorderHelperIsEmbeddedAndExecutable() {
-        let helper = Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/ding-recorder")
-        XCTAssertTrue(FileManager.default.isExecutableFile(atPath: helper.path), helper.path)
+        let helper = BuiltApp.url?.appendingPathComponent("Contents/Helpers/ding-recorder")
+        XCTAssertTrue(helper.map { FileManager.default.isExecutableFile(atPath: $0.path) } ?? false, helper?.path ?? "no built app next to the tests")
     }
 }

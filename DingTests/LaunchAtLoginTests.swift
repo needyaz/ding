@@ -1,5 +1,4 @@
 import XCTest
-@testable import Ding
 
 final class LaunchAtLoginTests: XCTestCase {
     private let item = FakeLoginItem()

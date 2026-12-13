@@ -1,6 +1,5 @@
 import XCTest
 import KeyboardShortcuts
-@testable import Ding
 
 /// Both global hotkeys stay off until the user records a shortcut on the Shortcuts tab.
 @MainActor

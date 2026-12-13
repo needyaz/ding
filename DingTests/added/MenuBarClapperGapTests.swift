@@ -1,6 +1,5 @@
 import XCTest
 import AppKit
-@testable import Ding
 
 /// The bell's clapper stays a separate shape from the lip in the menu bar template image.
 final class MenuBarClapperGapTests: XCTestCase {

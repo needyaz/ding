@@ -3,7 +3,6 @@ import AppKit
 import SwiftUI
 import XCTest
 import DingCore
-@testable import Ding
 
 @MainActor
 final class BlindScreenshotMeetingNotesTests: XCTestCase {

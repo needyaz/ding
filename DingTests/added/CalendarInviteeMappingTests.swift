@@ -1,7 +1,6 @@
 import XCTest
 import EventKit
 import DingCore
-@testable import Ding
 
 final class CalendarInviteeMappingTests: XCTestCase {
     private func makeEvent() -> EKEvent {

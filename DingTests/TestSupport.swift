@@ -1,6 +1,18 @@
 import XCTest
 import DingCore
-@testable import Ding
+
+/// The app these tests belong to. The tests run unhosted under `xcrun xctest`, so `Bundle.main` is the xctest tool; the
+/// built app (Ding Dev.app) sits beside the test bundle, which is where the embedded helpers and resources are looked up.
+enum BuiltApp {
+    static var url: URL? {
+        if let path = ProcessInfo.processInfo.environment["DING_APP_PATH"] { return URL(fileURLWithPath: path) }
+        let products = Bundle(for: IsolatedDefaultsTestCase.self).bundleURL.deletingLastPathComponent()
+        let apps = (try? FileManager.default.contentsOfDirectory(at: products, includingPropertiesForKeys: nil)) ?? []
+        return apps.first { $0.pathExtension == "app" }
+    }
+
+    static var bundle: Bundle? { url.flatMap { Bundle(url: $0) } }
+}
 
 /// Runs against an isolated defaults suite so tests never touch the user's real settings.
 @MainActor

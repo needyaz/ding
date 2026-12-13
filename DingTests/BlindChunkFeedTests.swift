@@ -1,6 +1,5 @@
 import XCTest
 import DingCore
-@testable import Ding
 
 private final class FeedProbe: @unchecked Sendable {
     private let lock = NSLock()

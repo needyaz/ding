@@ -1,7 +1,6 @@
 import XCTest
 import SwiftUI
 import DingCore
-@testable import Ding
 
 /// Recording through the model leaves its transcript in the Meetings list and on disk.
 @MainActor

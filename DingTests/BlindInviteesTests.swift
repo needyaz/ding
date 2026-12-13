@@ -2,7 +2,6 @@ import XCTest
 import EventKit
 import DingCore
 import DingIPC
-@testable import Ding
 
 @MainActor
 final class BlindInviteesTests: IsolatedDefaultsTestCase {

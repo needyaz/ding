@@ -44,16 +44,29 @@ function reachable(rules: Map<string, Rule>, from: string): string[] {
 
 const rules = parse(text);
 
-Deno.test("make test never depends on the target that quits the installed app", () => {
+const KINDS = ["analyze", "build", "test", "test-apple", "test-android", "test-multi", "test-backend", "coverage", "capture"];
+
+Deno.test("there is a test-apple target, and it carries what needs the Mac app", () => {
+  assert(rules.has("test-apple"), "no target test-apple");
+  const apple = reachable(rules, "test-apple");
+  assert(apple.includes("test-app"), "test-apple should reach test-app");
+  assert(apple.includes("test-bundle"), "test-apple should reach the bundle check");
+});
+
+Deno.test("make test is host unit tests only: nothing that builds or runs the app", () => {
   const targets = reachable(rules, "test");
-  assert(targets.includes("test-app"), "test should reach test-app");
+  assertFalse(targets.includes("test-app"));
+  assertFalse(targets.includes("test-bundle"));
   assertFalse(targets.includes("stop"));
+  for (const target of targets) {
+    for (const line of rules.get(target)?.recipe ?? []) assertFalse(/xcodebuild|xcrun xctest/.test(line), `${target}: ${line}`);
+  }
 });
 
 Deno.test("no target reachable from test quits, resets or deletes the real app", () => {
   const destructive = /\b(pkill|killall|tccutil|rm)\b/;
   const realApp = /\$\((APP_NAME|BUNDLE_ID)\)|blue\.luci\.Ding(?!\.dev)|\bDing\b(?!\s*Dev)/;
-  for (const target of reachable(rules, "test")) {
+  for (const target of [...reachable(rules, "test"), ...reachable(rules, "test-apple")]) {
     for (const line of rules.get(target)?.recipe ?? []) {
       if (!destructive.test(line)) continue;
       assertFalse(realApp.test(line.replace(/\$\(BUILD_DIR\)[^\s]*/g, "")), `${target} touches the real app: ${line}`);
@@ -65,7 +78,48 @@ Deno.test("test builds use the dev identity and release builds keep the real one
   assert(/DEV_BUNDLE_ID\s*:=\s*\$\(BUNDLE_ID\)\.dev\s*$/m.test(text), "the dev id derives from BUNDLE_ID");
   assert(/DEV_APP_NAME\s*:=\s*Ding Dev\s*$/m.test(text));
   assert(/BUNDLE_ID\s*\?=\s*blue\.luci\.Ding\s*$/m.test(text));
-  assert(/^test-app:.*\n(?:.*\n)*?.*XCODEBUILD_DEV/m.test(text));
+  assert(/^build-for-testing:.*\n(?:.*\n)*?.*XCODEBUILD_DEV/m.test(text));
+});
+
+Deno.test("no check opens a window, a browser or a prompt", () => {
+  const opening = /\b(osascript|open|xdg-open|read -p)\b/;
+  for (const kind of KINDS.filter((k) => rules.has(k))) {
+    for (const target of reachable(rules, kind)) {
+      for (const line of rules.get(target)?.recipe ?? []) {
+        assertFalse(opening.test(line), `${kind} -> ${target} opens something: ${line}`);
+      }
+    }
+  }
+});
+
+Deno.test("every check that can fail prints a line starting FAIL:", () => {
+  for (const kind of KINDS.filter((k) => rules.has(k))) {
+    for (const target of reachable(rules, kind)) {
+      for (const line of rules.get(target)?.recipe ?? []) {
+        if (/\bexit 1\b/.test(line)) assert(line.includes("FAIL:"), `${kind} -> ${target} exits without a FAIL: line: ${line}`);
+      }
+    }
+  }
+});
+
+Deno.test("the app tests run the built bundle with xctest, never xcodebuild test", () => {
+  const lines = ["test-app", "build-for-testing"].flatMap((t) => rules.get(t)?.recipe ?? []).join("\n");
+  assert(lines.includes("-quiet build-for-testing "), "the bundle is built with build-for-testing");
+  assert(lines.includes("xcrun xctest $(UNIT_BUNDLE)"), "the bundle is run by xctest");
+  assertFalse(/xcodebuild[^\n]*\s-?test\s/.test(lines.replace(/build-for-testing/g, "")), "no xcodebuild test");
+  assertFalse(/\$\(XCODEBUILD(_DEV)?\)[^\n]*\btest\b(?!-)/.test(lines.replace(/build-for-testing/g, "")), "no xcodebuild test");
+  assert(/grep -Eq 'Executed \[1-9\]/.test(lines), "a run of no test fails");
+});
+
+Deno.test("every wait has a deadline and logs go to PICARD_LOG_DIR", () => {
+  assert(/^WITHIN\s*:=.*alarm/m.test(text), "a deadline wrapper exists");
+  assert(/^LOG_DIR\s*:=.*PICARD_LOG_DIR/m.test(text), "logs go to PICARD_LOG_DIR");
+  for (const target of ["build", "test-core", "build-for-testing", "test-app", "test-bundle"]) {
+    const recipe = rules.get(target)?.recipe ?? [];
+    for (const line of recipe.filter((l) => /\b(xcodebuild|xcrun xctest|\$\(SWIFT\) test|\$\(XCODEBUILD(_DEV)?\)|\$\(subst)/.test(l))) {
+      assert(line.includes("$(WITHIN)"), `${target} waits without a deadline: ${line}`);
+    }
+  }
 });
 
 async function dryRun(args: string[]): Promise<string> {

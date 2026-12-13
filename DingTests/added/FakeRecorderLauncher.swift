@@ -1,5 +1,4 @@
 import Foundation
-@testable import Ding
 
 /// Stands in for the recorder program: nothing is started, and each test plays the helper's side by hand.
 final class FakeRecorderLauncher: RecorderLaunching {

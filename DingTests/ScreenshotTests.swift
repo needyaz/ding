@@ -3,7 +3,6 @@ import AppKit
 import SwiftUI
 import XCTest
 import DingCore
-@testable import Ding
 
 /// The screenshot mode is dev tooling, but it feeds the App Store listing, so its fixtures and output shape are pinned.
 @MainActor

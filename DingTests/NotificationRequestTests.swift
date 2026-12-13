@@ -1,7 +1,6 @@
 import XCTest
 import UserNotifications
 import DingCore
-@testable import Ding
 
 final class NotificationRequestTests: XCTestCase {
     private var calendar: Calendar = {

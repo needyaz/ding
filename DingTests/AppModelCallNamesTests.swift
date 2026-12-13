@@ -1,6 +1,5 @@
 import XCTest
 import DingCore
-@testable import Ding
 
 /// A fake window: what it shows now, and how often it was read.
 @MainActor

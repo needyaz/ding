@@ -1,7 +1,6 @@
 import XCTest
 import SwiftUI
 import AppKit
-@testable import Ding
 
 @MainActor
 final class BlindSettingsTabNamesTests: XCTestCase {

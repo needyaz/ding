@@ -1,6 +1,5 @@
 import XCTest
 import DingCore
-@testable import Ding
 
 /// The transcribe question, as a window that does not block the app.
 @MainActor

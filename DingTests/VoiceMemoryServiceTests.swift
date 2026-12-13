@@ -1,7 +1,6 @@
 import XCTest
 import SwiftUI
 import DingCore
-@testable import Ding
 
 /// The voice memory service over in-memory fakes, and how a user reaches it from Settings and the transcript.
 @MainActor

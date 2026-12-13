@@ -43,8 +43,8 @@ Deno.test("the listing text section says keywords carry no spaces after commas",
   assertEquals(text.includes("100 for keywords"), true);
 });
 
-Deno.test("targets reachable from `test` never quit, reset or delete the installed Ding", async () => {
-  const out = await new Deno.Command("make", { args: ["-n", "--no-print-directory", "test"], stdout: "piped", stderr: "piped" }).output();
+Deno.test("targets reachable from `test-apple` never quit, reset or delete the installed Ding", async () => {
+  const out = await new Deno.Command("make", { args: ["-n", "--no-print-directory", "test-apple"], stdout: "piped", stderr: "piped" }).output();
   const text = new TextDecoder().decode(out.stdout);
   assert(out.success, new TextDecoder().decode(out.stderr));
   const risky = /\b(pkill|killall|tccutil|rm)\b/;

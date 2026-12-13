@@ -1,7 +1,6 @@
 import XCTest
 import EventKit
 import DingCore
-@testable import Ding
 
 @MainActor
 final class CalendarStoreFakeTests: XCTestCase {

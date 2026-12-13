@@ -1,7 +1,6 @@
 import XCTest
 import DingCore
 import DingIPC
-@testable import Ding
 
 /// Invitees are held inside the app; the control service never carries them.
 @MainActor

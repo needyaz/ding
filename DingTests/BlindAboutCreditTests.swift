@@ -1,7 +1,6 @@
 import XCTest
 import SwiftUI
 import DingCore
-@testable import Ding
 
 @MainActor
 final class BlindAboutCreditTests: XCTestCase {
