@@ -57,6 +57,8 @@ Deno.test("the unit-test bundle is not hosted and has its own module name", asyn
   const yml = await Deno.readTextFile(`${dir}project.yml`);
   const tests = yml.slice(yml.indexOf("\n  DingTests:"), yml.indexOf("\n  ding-mcp:"));
   assertFalse(/^\s*(TEST_HOST|BUNDLE_LOADER):/m.test(tests), "hosted in the app");
+  // XcodeGen turns a dependency on an application target into TEST_HOST / BUNDLE_LOADER, which hosts the bundle again.
+  assertFalse(/^\s*- target: Ding\s*$/m.test(tests), "depends on the app target, which XcodeGen makes the test host");
   assertEquals(/PRODUCT_MODULE_NAME:\s*(\S+)/.exec(tests)?.[1], "DingTests");
   assert(/- path: Ding\n\s+excludes:/.test(tests), "the bundle compiles the app's sources");
 });

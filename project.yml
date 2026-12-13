@@ -138,9 +138,8 @@ targets:
           - Assets.xcassets
           - Resources
     dependencies:
-      # Built beside the bundle (not linked), for the tests that look at the real app bundle.
-      - target: Ding
-        link: false
+      # No dependency on the Ding target: XcodeGen would make an app dependency the test host (TEST_HOST). The Ding scheme
+      # builds the app beside the bundle anyway, for the tests that look at the real app bundle.
       - package: DingCore
       - package: DingCore
         product: DingIPC
