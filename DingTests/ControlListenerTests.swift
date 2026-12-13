@@ -82,10 +82,19 @@ final class ControlListenerTests: XCTestCase {
         }
     }
 
-    func testAListenerNeedsTheAppGroupInTheBundle() {
+    func testAListenerNeedsTheAppGroupInTheBundle() throws {
+        // A bundle built here, whose Info.plist has no DingAppGroup, whatever the unhosted test bundle's own plist holds.
+        let root = URL(fileURLWithPath: NSTemporaryDirectory()).appendingPathComponent("b\(UUID().uuidString.prefix(8)).bundle")
+        let contents = root.appendingPathComponent("Contents")
+        try FileManager.default.createDirectory(at: contents, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let plist: [String: Any] = ["CFBundleIdentifier": "blue.luci.NoGroup", "CFBundlePackageType": "BNDL"]
+        try (plist as NSDictionary).write(to: contents.appendingPathComponent("Info.plist"))
+        let bundle = try XCTUnwrap(Bundle(url: root))
+        XCTAssertNil(bundle.object(forInfoDictionaryKey: DingIPC.appGroupInfoKey))
         let service = ControlService(environment: .init(events: { [] }, access: { .granted }, permissions: { ControlPermissions() }, join: { _ in }))
-        XCTAssertNil(ControlListener(service: service, bundle: Bundle(for: ControlListenerTests.self)),
-                     "the test bundle has no DingAppGroup, so there must be no listener (and no socket)")
+        XCTAssertNil(ControlListener(service: service, bundle: bundle),
+                     "a bundle with no DingAppGroup must give no listener (and no socket)")
     }
 }
 
