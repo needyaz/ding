@@ -100,8 +100,8 @@ build: generate
 # An unsigned Release archive for a machine that signs it afterwards. It needs no key and no keychain. Derived data stays in
 # build/unsigned: PICARD_OUT_DIR holds the archive only. With no signing, the team identifier prefix is empty, so it is set
 # here (the team ID is in project.yml, not a secret) and the app group in Info.plist keeps its team prefix.
-UNSIGNED_TEAM_PREFIX ?= 46XLY7Y9P8.
-UNSIGNED_VERSION     ?= 1.0.19
+UNSIGNED_TEAM_PREFIX ?= $(shell sed -n 's/^ *DEVELOPMENT_TEAM: *\([A-Z0-9]*\).*/\1./p' project.yml | head -n 1)
+UNSIGNED_VERSION     ?= 1.0.$(PICARD_BUILD_NUMBER)
 
 .PHONY: unsigned-macos
 ## [Build] Unsigned Release archive at PICARD_OUT_DIR/app.xcarchive, build number PICARD_BUILD_NUMBER (no key, no keychain)
