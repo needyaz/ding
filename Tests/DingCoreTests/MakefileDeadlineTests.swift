@@ -32,7 +32,9 @@ final class MakefileDeadlineTests: XCTestCase {
 
     /// Adds `line` as a recipe line of test-app.
     private func inserting(_ line: String, into makefile: String) -> String {
-        makefile.replacingOccurrences(of: "test-app: generate\n", with: "test-app: generate\n\t\(line)\n")
+        let anchor = "test-app: generate\n"
+        XCTAssertTrue(makefile.contains(anchor), "the Makefile no longer has the line '\(anchor.dropLast())', so these tests insert nothing")
+        return makefile.replacingOccurrences(of: anchor, with: "\(anchor)\t\(line)\n")
     }
 
     func testRecipeCommentMentioningXcodebuildIsNotAWait() throws {
