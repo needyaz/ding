@@ -113,15 +113,29 @@ Deno.test("the app tests run the built bundle with xctest, never xcodebuild test
   assert(/grep -Eq 'Executed \[1-9\]/.test(lines), "a run of no test fails");
 });
 
+/** Recipe lines that wait on a build or test command but lack the $(WITHIN) deadline; recipe comments (`#`, also after @ - +) are not commands. */
+function waitsWithoutDeadline(recipe: string[]): string[] {
+  return recipe
+    .filter((l) => !/^[@\-+\s]*#/.test(l))
+    .filter((l) => /\b(xcodebuild|xcrun xctest|\$\(SWIFT\) test|\$\(XCODEBUILD(_DEV)?\)|\$\(subst)/.test(l))
+    .filter((l) => !l.includes("$(WITHIN)"));
+}
+
 Deno.test("every wait has a deadline and logs go to PICARD_LOG_DIR", () => {
   assert(/^WITHIN\s*:=.*alarm/m.test(text), "a deadline wrapper exists");
   assert(/^LOG_DIR\s*:=.*PICARD_LOG_DIR/m.test(text), "logs go to PICARD_LOG_DIR");
   for (const target of ["build", "test-core", "build-for-testing", "test-app", "test-bundle"]) {
-    const recipe = rules.get(target)?.recipe ?? [];
-    for (const line of recipe.filter((l) => /\b(xcodebuild|xcrun xctest|\$\(SWIFT\) test|\$\(XCODEBUILD(_DEV)?\)|\$\(subst)/.test(l))) {
-      assert(line.includes("$(WITHIN)"), `${target} waits without a deadline: ${line}`);
-    }
+    const bad = waitsWithoutDeadline(rules.get(target)?.recipe ?? []);
+    assert(bad.length === 0, `${target} waits without a deadline: ${bad[0]}`);
   }
+});
+
+Deno.test("the deadline check ignores recipe comments but still catches a real wait without $(WITHIN)", () => {
+  const comment = "@# Not `xcodebuild test`: with no desktop session testmanagerd cannot be reached.";
+  assertFalse(waitsWithoutDeadline([comment, "# xcrun xctest x", "-# swift test"]).length > 0, "comments are not waits");
+  assert(waitsWithoutDeadline(["@xcodebuild test -scheme Ding"]).length === 1, "xcodebuild without WITHIN fails");
+  assert(waitsWithoutDeadline(["xcrun xctest $(UNIT_BUNDLE)"]).length === 1, "xctest without WITHIN fails");
+  assert(waitsWithoutDeadline(["$(WITHIN) xcrun xctest $(UNIT_BUNDLE)"]).length === 0, "a wrapped wait passes");
 });
 
 async function dryRun(args: string[]): Promise<string> {
