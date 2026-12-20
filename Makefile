@@ -131,6 +131,14 @@ screenshots: build stop
 	@cp "$(HOME)/Library/Containers/$(BUNDLE_ID)/Data/tmp/shots/"*.png listing/screenshots/en-US/
 	@ls -1 listing/screenshots/en-US
 
+SHOTS_SRC      := listing/screenshots/en-US
+SITE_SHOTS_OUT ?= $(BUILD_DIR)/site/shots
+
+.PHONY: site-shots
+## [Build] Make the website's 1280px-wide WebP copies of the committed screenshots into build/site/shots (nothing else goes there)
+site-shots:
+	@sh scripts/site_shots.sh $(SHOTS_SRC) $(SITE_SHOTS_OUT)
+
 # The Xcode project is generated from project.yml and gitignored. build/test depend on this
 # (it's fast) so newly added source files are always picked up.
 .PHONY: generate
