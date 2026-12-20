@@ -86,4 +86,18 @@ final class SiteShotsTests: XCTestCase {
             XCTAssertEqual(webpWidth(try Data(contentsOf: out.appendingPathComponent(f))), 1280, f)
         }
     }
+
+    func testSiteShotsRefusesToEmptyAFolderHoldingTheScreenshots() throws {
+        let p = Process()
+        p.executableURL = URL(fileURLWithPath: "/usr/bin/env")
+        p.arguments = ["sh", root.appendingPathComponent("scripts/site_shots.sh").path, shotsDir.path, root.path]
+        let pipe = Pipe()
+        p.standardOutput = pipe
+        p.standardError = pipe
+        try p.run()
+        let log = String(decoding: pipe.fileHandleForReading.readDataToEndOfFile(), as: UTF8.self)
+        p.waitUntilExit()
+        XCTAssertNotEqual(p.terminationStatus, 0, log)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: shotsDir.appendingPathComponent("01_menu-bar.png").path))
+    }
 }
