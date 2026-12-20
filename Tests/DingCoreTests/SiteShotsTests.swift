@@ -5,6 +5,8 @@ import XCTest
 final class SiteShotsTests: XCTestCase {
     private let root = URL(fileURLWithPath: #filePath).deletingLastPathComponent().deletingLastPathComponent().deletingLastPathComponent()
     private var shotsDir: URL { root.appendingPathComponent("listing/screenshots/en-US") }
+    /// The scenes of the screenshot mode, in store order: every one must be rendered and committed.
+    private let scenes = ["01_menu-bar", "02_meetings", "03_full-screen", "04_notifications", "05_calendars", "06_ai-access", "07_meeting-notes"]
 
     private func committedPNGs() throws -> [String] {
         try FileManager.default.contentsOfDirectory(atPath: shotsDir.path).filter { $0.hasSuffix(".png") }.sorted()
@@ -33,7 +35,7 @@ final class SiteShotsTests: XCTestCase {
     func testTheScreenshotModeHasTheSevenScenesInOrder() throws {
         let src = try String(contentsOf: root.appendingPathComponent("Ding/Screenshots/ScreenshotScenes.swift"), encoding: .utf8)
         let names = matches(#"ScreenshotScene\(name: "([^"]+)""#, in: src)
-        XCTAssertEqual(names, ["01_menu-bar", "02_meetings", "03_full-screen", "04_notifications", "05_calendars", "06_ai-access", "07_meeting-notes"])
+        XCTAssertEqual(names, scenes)
         XCTAssertTrue(src.contains("preferences(.aiAccess"), "the AI Access tab is shown")
         XCTAssertTrue(src.contains("MeetingsView(model: model)"), "the meeting notes view is shown")
     }
@@ -48,7 +50,7 @@ final class SiteShotsTests: XCTestCase {
 
     func testCommittedScreenshotsAreMacAppStoreSizedPNGs() throws {
         let names = try committedPNGs()
-        XCTAssertFalse(names.isEmpty)
+        XCTAssertEqual(names, scenes.map { $0 + ".png" }, "one committed PNG per scene, rendered by make screenshots")
         for name in names {
             let d = try Data(contentsOf: shotsDir.appendingPathComponent(name))
             XCTAssertEqual(Array(d.prefix(4)), [0x89, 0x50, 0x4E, 0x47], name)
@@ -61,6 +63,7 @@ final class SiteShotsTests: XCTestCase {
 
     func testSiteShotsMakesOneWebPPerCommittedPNGWithTheRightWidth() throws {
         let pngs = try committedPNGs().map { String($0.dropLast(4)) }
+        XCTAssertEqual(pngs, scenes, "the website gets a copy of every scene")
         let out = FileManager.default.temporaryDirectory.appendingPathComponent("site-shots-\(UUID().uuidString)")
         defer { try? FileManager.default.removeItem(at: out) }
         try FileManager.default.createDirectory(at: out, withIntermediateDirectories: true)

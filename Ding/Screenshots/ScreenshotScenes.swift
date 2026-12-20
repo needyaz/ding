@@ -29,7 +29,7 @@ struct ScreenshotScene {
                 ShotLayout(
                     caption: "Join the way you like.",
                     subtitle: "Zoom, Meet, Teams and Webex open in their app or the browser you pick."
-                ) { preferences(.meetings, height: 300) }
+                ) { preferences(.meetings, height: 420) }
             )),
             ScreenshotScene(name: "03_full-screen", view: AnyView(
                 StackedShotLayout(
@@ -47,7 +47,7 @@ struct ScreenshotScene {
                 ShotLayout(
                     caption: "Uses the calendars you already have.",
                     subtitle: "iCloud, Google, Exchange and more, with nothing new to sign in to."
-                ) { preferences(.calendars, height: 290) }
+                ) { preferences(.calendars, height: 400) }
             )),
             ScreenshotScene(name: "06_ai-access", view: AnyView(
                 ShotLayout(

@@ -104,8 +104,26 @@ enum ScreenshotMode {
 
         let deadline = Date().addingTimeInterval(timeout)
         while !NSApp.isActive && Date() < deadline { pump(for: 0.1) }
-        if !NSApp.isActive { NSLog("Ding screenshots: the app never became active, so controls will look dimmed") }
+        if !NSApp.isActive {
+            // No desktop session to click in (a build machine, an SSH login): the app can never become active, so
+            // report it as active for the rest of this run. Controls then draw their live look, as in an active app.
+            NSLog("Ding screenshots: the app never became active; drawing controls as if it were")
+            reportAlwaysActive()
+            drawsWithoutWindowServer = true
+        }
         pump(for: 0.5)  // let the active look settle
+    }
+
+    /// Set when no desktop session is available. The window server then never composites the window, and the two
+    /// highlights macOS draws with live materials (the selected tab and the selected list row) come out blank or black.
+    private static var drawsWithoutWindowServer = false
+
+    /// Makes `NSApp.isActive` answer true for the rest of this process. Screenshot runs only: the app quits right after.
+    private static func reportAlwaysActive() {
+        let selector = #selector(getter: NSApplication.isActive)
+        guard let method = class_getInstanceMethod(NSApplication.self, selector) else { return }
+        let block: @convention(block) (AnyObject) -> Bool = { _ in true }
+        method_setImplementation(method, imp_implementationWithBlock(block))
     }
 
     /// Lays the view out in an off-screen window and draws it at `scale`, so controls backed by AppKit are included.
@@ -127,6 +145,8 @@ enum ScreenshotMode {
             pump(for: 0.25)
         }
 
+        if drawsWithoutWindowServer { drawHighlightsWithoutWindowServer(in: host) }
+
         // Recorded next to the images so a run that looks dimmed can be explained (read by `make screenshots`).
         let status = "active=\(NSApp.isActive) windowKey=\(window.isKeyWindow) windowVisible=\(window.isVisible) appearance=\(window.effectiveAppearance.name.rawValue)\n"
         try? status.write(to: outputDirectory.appendingPathComponent("status.txt"), atomically: true, encoding: .utf8)
@@ -138,6 +158,46 @@ enum ScreenshotMode {
         rep.size = pointSize
         host.cacheDisplay(in: host.bounds, to: rep)
         return rep.representation(using: .png, properties: [:])
+    }
+
+    /// Replaces the highlights that need the window server with ones `cacheDisplay` can draw: a list's selected row
+    /// gets the regular selection fill, and the selected tab of a segmented control an accent capsule with its label.
+    private static func drawHighlightsWithoutWindowServer(in view: NSView) {
+        if let table = view as? NSTableView {
+            table.selectionHighlightStyle = .regular
+        }
+        if let control = view as? NSSegmentedControl, control.selectedSegment >= 0, let layer = control.layer,
+           let pill = selectedSegmentPill(in: layer) {
+            let overlay = SelectedSegmentOverlay(frame: pill.convert(pill.bounds, to: layer))
+            overlay.label = control.label(forSegment: control.selectedSegment) ?? ""
+            overlay.font = control.font ?? .systemFont(ofSize: NSFont.systemFontSize)
+            control.addSubview(overlay)
+        }
+        view.subviews.forEach(drawHighlightsWithoutWindowServer)
+        view.layoutSubtreeIfNeeded()
+    }
+
+    /// The layer holding the glass capsule behind the selected segment (it is the one with an `SDFLayer` inside).
+    private static func selectedSegmentPill(in layer: CALayer) -> CALayer? {
+        for sublayer in layer.sublayers ?? [] {
+            if sublayer.sublayers?.contains(where: { String(describing: type(of: $0)) == "SDFLayer" }) == true { return sublayer }
+            if let found = selectedSegmentPill(in: sublayer) { return found }
+        }
+        return nil
+    }
+}
+
+/// The selected segment as an active app draws it: an accent capsule with the label in white.
+private final class SelectedSegmentOverlay: NSView {
+    var label = ""
+    var font = NSFont.systemFont(ofSize: NSFont.systemFontSize)
+
+    override func draw(_ dirtyRect: NSRect) {
+        NSColor.controlAccentColor.setFill()
+        NSBezierPath(roundedRect: bounds, xRadius: bounds.height / 2, yRadius: bounds.height / 2).fill()
+        let text = NSAttributedString(string: label, attributes: [.font: font, .foregroundColor: NSColor.white])
+        let size = text.size()
+        text.draw(at: NSPoint(x: bounds.midX - size.width / 2, y: bounds.midY - size.height / 2))
     }
 }
 #endif

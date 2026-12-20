@@ -117,18 +117,31 @@ unsigned-macos: generate
 	  >$(LOG_DIR)/unsigned-macos.log 2>&1 || { tail -n 40 $(LOG_DIR)/unsigned-macos.log; echo "FAIL: the unsigned archive failed, see $(LOG_DIR)/unsigned-macos.log"; exit 1; }
 	@test -d "$(PICARD_OUT_DIR)/app.xcarchive" || { echo "FAIL: xcodebuild left no archive"; exit 1; }
 
+# Where Ding writes the images: a sandboxed (signed) build into its container, an ad hoc signed one into the user's
+# temporary folder. Every scene must come out (ScreenshotScenes.swift has seven).
+SHOTS_COUNT := 7
+SHOTS_BOX   := $(HOME)/Library/Containers/$(BUNDLE_ID)/Data/tmp/shots
+SHOTS_TMP   := $(shell getconf DARWIN_USER_TEMP_DIR 2>/dev/null)shots
+
 .PHONY: screenshots
 ## [Build] Render the App Store screenshots from the real views with fixture data (quits a running Ding)
 screenshots: build stop
 	@mkdir -p listing/screenshots/en-US
-	@rm -f "$(HOME)/Library/Containers/$(BUNDLE_ID)/Data/tmp/shots/"*.png
-	@sleep 2  # LaunchServices needs a moment after the quit
-	@# Launch in screenshot mode, then `open` the running app again: for the regular app it becomes during this run, that
-	@# brings it forward. Controls only draw in their live colors (not dimmed) in an active app.
-	@open -W $(APP_PATH) --args --screenshots & \
-	  sleep 3; open $(APP_PATH); wait
-	@rm -f listing/screenshots/en-US/*.png   # so a renamed or removed scene can't leave a stale file behind
-	@cp "$(HOME)/Library/Containers/$(BUNDLE_ID)/Data/tmp/shots/"*.png listing/screenshots/en-US/
+	@rm -f "$(SHOTS_BOX)/"*.png "$(SHOTS_TMP)/"*.png
+	@# With a desktop session: launch in screenshot mode, then `open` the running app again; for the regular app it
+	@# becomes during this run, that brings it forward. Controls only draw in their live colors in an active app.
+	@# Without one (a build machine, an SSH login) `open` cannot launch anything: the binary is run directly, and
+	@# draws its controls as an active app would (see ScreenshotMode.swift).
+	@if launchctl print gui/$$(id -u) >/dev/null 2>&1; then \
+	  sleep 2; open -W $(APP_PATH) --args --screenshots & sleep 3; open $(APP_PATH); wait; \
+	else \
+	  LLVM_PROFILE_FILE=/dev/null $(WITHIN) $(APP_PATH)/Contents/MacOS/$(APP_NAME) --screenshots; \
+	fi
+	@dir="$(SHOTS_BOX)"; ls "$$dir"/*.png >/dev/null 2>&1 || dir="$(SHOTS_TMP)"; \
+	  n=$$(ls "$$dir"/*.png 2>/dev/null | wc -l | tr -d ' '); \
+	  test "$$n" = "$(SHOTS_COUNT)" || { echo "FAIL: Ding rendered $$n screenshots, not $(SHOTS_COUNT)"; exit 1; }; \
+	  rm -f listing/screenshots/en-US/*.png; \
+	  cp "$$dir"/*.png listing/screenshots/en-US/
 	@ls -1 listing/screenshots/en-US
 
 SHOTS_SRC      := listing/screenshots/en-US
