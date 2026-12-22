@@ -110,7 +110,7 @@ enum ScreenshotFixtures {
     }
 
     private static func allDay(_ title: String, day: Int, in calendar: Calendar_) -> DingEvent {
-        let start = calendar.startOfDay(for: at(day: day, hour: 0, minute: 0))
+        let start = ScreenshotFixtures.calendar.startOfDay(for: at(day: day, hour: 0, minute: 0))
         return DingEvent(
             id: "allday-\(day)-\(title)", title: title, start: start, end: start.addingTimeInterval(86_399), isAllDay: true,
             calendarID: calendar.id, calendarTitle: calendar.title, calendarColor: calendar.color
