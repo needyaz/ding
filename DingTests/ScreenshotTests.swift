@@ -79,10 +79,20 @@ final class ScreenshotTests: XCTestCase {
     // MARK: Fixtures
 
     func testTheClockIsFrozenOnATuesdayMorning() {
-        let parts = Calendar.current.dateComponents([.weekday, .hour, .minute], from: ScreenshotFixtures.now)
+        let parts = ScreenshotFixtures.calendar.dateComponents([.weekday, .hour, .minute], from: ScreenshotFixtures.now)
         XCTAssertEqual(parts.weekday, 3, "Tuesday")
         XCTAssertEqual(parts.hour, 9)
         XCTAssertEqual(parts.minute, 48)
+    }
+
+    func testTheFrozenClockIgnoresTheCalendarAndTimeZoneOfTheMachine() {
+        let calendar = ScreenshotFixtures.calendar
+        XCTAssertEqual(calendar.identifier, .gregorian)
+        XCTAssertEqual(calendar.timeZone, TimeZone.current)
+        let parts = calendar.dateComponents([.year, .month, .day], from: ScreenshotFixtures.now)
+        XCTAssertEqual(parts.year, 2026)
+        XCTAssertEqual(parts.month, 11)
+        XCTAssertEqual(parts.day, 3)
     }
 
     func testTheNextMeetingIsTheOneTheCaptionsPromise() throws {

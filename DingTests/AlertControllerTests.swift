@@ -21,6 +21,9 @@ final class AlertControllerTests: XCTestCase {
             ordered = []
             activations = 0
             opened = []
+            // Stand-in displays: a headless check machine has no screens at all.
+            controller.screens = { [unowned self] in displays }
+            controller.primaryScreen = { [unowned self] in displays.first }
             // Nothing is ever put on screen during tests.
             controller.orderFront = { [unowned self] window, key in ordered.append((window, key)) }
             controller.activateApp = { [unowned self] in activations += 1 }
@@ -33,7 +36,11 @@ final class AlertControllerTests: XCTestCase {
         super.tearDown()
     }
 
-    private var screenCount: Int { NSScreen.screens.count }
+    private let displays = [
+        AlertDisplay(id: 1, frame: CGRect(x: 0, y: 0, width: 1440, height: 900)),
+        AlertDisplay(id: 2, frame: CGRect(x: 1440, y: 0, width: 1920, height: 1080)),
+    ]
+    private var screenCount: Int { displays.count }
 
     // MARK: Window construction
 
@@ -49,7 +56,7 @@ final class AlertControllerTests: XCTestCase {
             XCTAssertTrue(window.collectionBehavior.contains(.canJoinAllSpaces))
             XCTAssertNotNil(window.contentView)
         }
-        zip(windows, NSScreen.screens).forEach { XCTAssertEqual($0.frame, $1.frame) }
+        zip(windows, displays.map(\.frame)).forEach { XCTAssertEqual($0.frame, $1) }
     }
 
     func testTakeoverWindowsCoverEveryScreenAndCanTakeFocus() {
@@ -64,11 +71,18 @@ final class AlertControllerTests: XCTestCase {
     }
 
     func testTakeoverCanBeBuiltForAMultiDisplaySetup() {
-        guard let screen = NSScreen.screens.first else { return }
-        controller.screens = { [screen, screen, screen] }
-        controller.primaryScreen = { screen }
+        let three = displays + [AlertDisplay(id: 3, frame: CGRect(x: 0, y: 900, width: 1280, height: 800))]
+        controller.screens = { three }
         XCTAssertEqual(controller.makeTakeoverWindows(for: event).count, 3)
         XCTAssertEqual(controller.makeFlashWindows().count, 3)
+    }
+
+    func testAlertsAreBuiltWithoutAnyRealDisplay() {
+        controller.screens = { [] }
+        controller.primaryScreen = { nil }
+        controller.show(event, mode: .fullScreen)
+        XCTAssertTrue(controller.windows.isEmpty)
+        XCTAssertTrue(controller.makeFlashWindows().isEmpty)
     }
 
     // MARK: Showing

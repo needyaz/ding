@@ -2,6 +2,29 @@ import AppKit
 import SwiftUI
 import DingCore
 
+/// A display an alert covers. Separate from NSScreen so tests can stand in displays on a machine that has none.
+struct AlertDisplay: Equatable {
+    let id: Int
+    let frame: CGRect
+    /// Nil for a stand-in display; its windows are then created without a screen.
+    let screen: NSScreen?
+
+    init(id: Int, frame: CGRect, screen: NSScreen? = nil) {
+        self.id = id
+        self.frame = frame
+        self.screen = screen
+    }
+
+    init(_ screen: NSScreen) {
+        self.init(id: Int(screen.hash), frame: screen.frame, screen: screen)
+    }
+
+    static func == (a: AlertDisplay, b: AlertDisplay) -> Bool { a.id == b.id }
+
+    static var all: [AlertDisplay] { NSScreen.screens.map(AlertDisplay.init) }
+    static var primary: AlertDisplay? { (NSScreen.main ?? NSScreen.screens.first).map(AlertDisplay.init) }
+}
+
 /// Borderless windows that cover each display: a brief edge pulse, or a full-screen takeover.
 /// Window construction is separate from showing so tests can inspect windows without displaying them.
 @MainActor
@@ -10,8 +33,8 @@ final class AlertController {
     private var snoozeWork: [String: DispatchWorkItem] = [:]
 
     // Seams for tests.
-    var screens: () -> [NSScreen] = { NSScreen.screens }
-    var primaryScreen: () -> NSScreen? = { NSScreen.main ?? NSScreen.screens.first }
+    var screens: () -> [AlertDisplay] = { AlertDisplay.all }
+    var primaryScreen: () -> AlertDisplay? = { AlertDisplay.primary }
     var orderFront: (NSWindow, _ asKey: Bool) -> Void = { window, asKey in
         if asKey { window.makeKeyAndOrderFront(nil) } else { window.orderFrontRegardless() }
     }
@@ -54,6 +77,7 @@ final class AlertController {
         let primary = primaryScreen()
         return screens().map { screen in
             let window = Self.makeWindow(for: screen, ofType: AlertWindow.self)
+            window.alertDisplay = screen
             window.onEscape = { [weak self] in self?.dismiss() }
             window.contentView = NSHostingView(rootView: FullScreenAlertView(
                 event: screen == primary ? event : nil,
@@ -73,7 +97,7 @@ final class AlertController {
         let takeoverWindows = makeTakeoverWindows(for: event)
         windows = takeoverWindows
         let primary = primaryScreen()
-        for window in takeoverWindows { orderFront(window, window.screen == primary) }
+        for window in takeoverWindows { orderFront(window, (window as? AlertWindow)?.alertDisplay == primary) }
         activateApp()
     }
 
@@ -90,8 +114,8 @@ final class AlertController {
         windows.removeAll()
     }
 
-    private static func makeWindow<T: NSWindow>(for screen: NSScreen, ofType: T.Type) -> T {
-        let window = T(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false, screen: screen)
+    private static func makeWindow<T: NSWindow>(for screen: AlertDisplay, ofType: T.Type) -> T {
+        let window = T(contentRect: screen.frame, styleMask: .borderless, backing: .buffered, defer: false, screen: screen.screen)
         window.setFrame(screen.frame, display: false)
         window.isOpaque = false
         window.backgroundColor = .clear
@@ -106,6 +130,8 @@ final class AlertController {
 /// A borderless window that can take focus so Esc and Return work.
 final class AlertWindow: NSWindow {
     var onEscape: (() -> Void)?
+    /// The display this window covers.
+    var alertDisplay: AlertDisplay?
 
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { true }

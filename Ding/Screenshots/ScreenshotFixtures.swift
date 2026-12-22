@@ -75,8 +75,15 @@ enum ScreenshotFixtures {
     /// Tuesday 3 November 2026, 9:48 AM in the machine's time zone: Team standup is 12 minutes away.
     static let now = at(day: 0, hour: 9, minute: 48)
 
+    /// Always Gregorian in the machine's time zone, so the frozen date does not depend on the user's calendar or locale settings.
+    static var calendar: Calendar {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = .current
+        return calendar
+    }
+
     static func at(day: Int, hour: Int, minute: Int) -> Date {
-        Calendar.current.date(from: DateComponents(year: 2026, month: 11, day: 3 + day, hour: hour, minute: minute))!
+        calendar.date(from: DateComponents(year: 2026, month: 11, day: 3 + day, hour: hour, minute: minute))!
     }
 
     private struct Calendar_ {
@@ -103,7 +110,7 @@ enum ScreenshotFixtures {
     }
 
     private static func allDay(_ title: String, day: Int, in calendar: Calendar_) -> DingEvent {
-        let start = Calendar.current.startOfDay(for: at(day: day, hour: 0, minute: 0))
+        let start = calendar.startOfDay(for: at(day: day, hour: 0, minute: 0))
         return DingEvent(
             id: "allday-\(day)-\(title)", title: title, start: start, end: start.addingTimeInterval(86_399), isAllDay: true,
             calendarID: calendar.id, calendarTitle: calendar.title, calendarColor: calendar.color
