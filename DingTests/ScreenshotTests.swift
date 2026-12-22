@@ -85,7 +85,7 @@ final class ScreenshotTests: XCTestCase {
         XCTAssertEqual(parts.minute, 48)
     }
 
-    func testTheFrozenClockIgnoresTheCalendarAndTimeZoneOfTheMachine() {
+    func testTheFrozenClockIsGregorianInTheMachineTimeZone() {
         let calendar = ScreenshotFixtures.calendar
         XCTAssertEqual(calendar.identifier, .gregorian)
         XCTAssertEqual(calendar.timeZone, TimeZone.current)
