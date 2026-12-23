@@ -174,8 +174,20 @@ clean: stop
 # Tests
 # ---------------------------------------------------------------------------
 
+# PICARD_TESTS (newline-separated references such as Tests/DingCoreTests/FooTests.swift::FooTests/testBar, or a bare file)
+# narrows test-core and test-app to those tests, through scripts/picard_tests.sh. A reference that matches nothing fails with
+# a FAIL: line. Unset or blank, everything runs. With a selection, test-listing and test-bundle (not tests of a named file) are skipped.
+FULL_ONLY := $(if $(strip $(PICARD_TESTS)),,1)
+empty :=
+space := $(empty) $(empty)
+# For each runner: the helper's exit status (3: no entry is for this runner, so it is skipped) and the filter it prints.
+PICARD_SWIFT_RC := $(if $(FULL_ONLY),0,$(shell sh scripts/picard_tests.sh swift >/dev/null 2>&1; echo $$?))
+PICARD_APP_RC   := $(if $(FULL_ONLY),0,$(shell sh scripts/picard_tests.sh xctest >/dev/null 2>&1; echo $$?))
+SWIFT_ONLY := $(if $(filter 0,$(PICARD_SWIFT_RC)),$(shell sh scripts/picard_tests.sh swift 2>/dev/null))
+XCTEST_ONLY := $(if $(filter 0,$(PICARD_APP_RC)),$(if $(FULL_ONLY),,-XCTest '$(shell sh scripts/picard_tests.sh xctest 2>/dev/null)'$(space)))
+
 .PHONY: test
-## [Tests] Host unit tests: core unit tests and the store-listing tool tests (nothing that needs the Mac app; see test-apple)
+## [Tests] Host unit tests: core unit tests and the store-listing tool tests (nothing that needs the Mac app; see test-apple). PICARD_TESTS narrows to the named tests
 test: test-core test-listing
 
 .PHONY: test-apple
@@ -187,14 +199,14 @@ test-apple: test-app test-bundle
 test-bundle: generate
 	$(NEED_DENO)
 	@mkdir -p $(LOG_DIR)
-	@$(WITHIN) xcodebuild -project $(PROJECT) -scheme $(APP_NAME) -configuration Release -derivedDataPath $(BUILD_DIR)/bundle-check CODE_SIGNING_ALLOWED=NO build >$(LOG_DIR)/bundle-build.log 2>&1 || { tail -n 40 $(LOG_DIR)/bundle-build.log; echo "FAIL: the Release build failed, see $(LOG_DIR)/bundle-build.log"; exit 1; }
-	@$(WITHIN) $(DENO) run --allow-read --allow-run=otool scripts/bundle_check.ts $(BUILD_DIR)/bundle-check/Build/Products/Release/$(APP_NAME).app || { echo "FAIL: the app bundle check found a library that does not resolve inside the bundle"; exit 1; }
+	@$(if $(FULL_ONLY),$(WITHIN) xcodebuild -project $(PROJECT) -scheme $(APP_NAME) -configuration Release -derivedDataPath $(BUILD_DIR)/bundle-check CODE_SIGNING_ALLOWED=NO build >$(LOG_DIR)/bundle-build.log 2>&1 || { tail -n 40 $(LOG_DIR)/bundle-build.log; echo "FAIL: the Release build failed, see $(LOG_DIR)/bundle-build.log"; exit 1; },:)
+	@$(if $(FULL_ONLY),$(WITHIN) $(DENO) run --allow-read --allow-run=otool scripts/bundle_check.ts $(BUILD_DIR)/bundle-check/Build/Products/Release/$(APP_NAME).app || { echo "FAIL: the app bundle check found a library that does not resolve inside the bundle"; exit 1; },:)
 
 .PHONY: test-listing
 ## [Tests] Store-listing tools (Deno): diff/plan logic, Apple's limits, and a check of listing/ (offline, no credentials)
 test-listing: listing-check
 	$(NEED_DENO)
-	@$(WITHIN) $(DENO) test --allow-read --allow-run=make scripts/ || { echo "FAIL: the store-listing tool tests failed"; exit 1; }
+	@$(if $(FULL_ONLY),$(WITHIN) $(DENO) test --allow-read --allow-run=make scripts/ || { echo "FAIL: the store-listing tool tests failed"; exit 1; },echo "test-listing: skipped, PICARD_TESTS names the tests to run")
 
 .PHONY: listing-check
 ## [Build] Validate listing/ (metadata.json, app.json, screenshots) against Apple's limits (offline)
@@ -208,7 +220,8 @@ listing-check:
 ## [Tests] DingCore unit tests (link detection, opener routing, grouping, scheduling)
 test-core:
 	@mkdir -p $(LOG_DIR)
-	@$(WITHIN) $(SWIFT) test >$(LOG_DIR)/test-core.log 2>&1 || { tail -n 40 $(LOG_DIR)/test-core.log; echo "FAIL: swift test failed, see $(LOG_DIR)/test-core.log"; exit 1; }
+	@sh scripts/picard_tests.sh swift >/dev/null || test $$? = 3
+	@$(if $(filter 3,$(PICARD_SWIFT_RC)),echo "test-core: PICARD_TESTS names no DingCore test: nothing to run",$(WITHIN) $(SWIFT) test $(SWIFT_ONLY) >$(LOG_DIR)/test-core.log 2>&1 || { tail -n 40 $(LOG_DIR)/test-core.log; echo "FAIL: swift test failed, see $(LOG_DIR)/test-core.log"; exit 1; })
 
 .PHONY: test-app
 ## [Tests] App-layer tests: build-for-testing, then the unhosted bundle run by xctest (quits only this checkout's Ding Dev first, never the installed Ding)
@@ -219,13 +232,16 @@ test-app: generate
 	  pat=$$(printf '%s' "$$real" | sed 's/[].*^$$+?(){}|\\/[]/\\&/g'); \
 	  pkill -f "^$$pat/.*/$(DEV_APP_NAME)" || true
 	@# Not `xcodebuild test`: with no desktop session testmanagerd cannot be reached. The bundle is built, then run directly.
-	@rm -f $(LOG_DIR)/ding-*.profraw
-	@$(MAKE) --no-print-directory build-for-testing COVERAGE=$(COVERAGE)
-	@test -d $(UNIT_BUNDLE) || { echo "FAIL: build-for-testing built no $(UNIT_BUNDLE)"; exit 1; }
-	@LLVM_PROFILE_FILE='$(abspath $(LOG_DIR))/ding-%p.profraw' DYLD_FRAMEWORK_PATH='$(abspath $(TEST_PRODUCTS))' $(WITHIN) xcrun xctest $(UNIT_BUNDLE) >$(LOG_DIR)/xctest.log 2>&1 || { \
+	@# PICARD_TESTS narrows the run to the named classes or tests (xctest -XCTest, with the DingTests class and test names).
+	@# scripts/picard_tests.sh prints the FAIL: line itself when an entry matches nothing; exit 3 means no entry is for this bundle.
+	@sh scripts/picard_tests.sh xctest >/dev/null || test $$? = 3
+	@$(if $(filter 3,$(PICARD_APP_RC)),echo "test-app: PICARD_TESTS names no app test: nothing to run",rm -f $(LOG_DIR)/ding-*.profraw)
+	@$(if $(filter 3,$(PICARD_APP_RC)),:,$(MAKE) --no-print-directory build-for-testing COVERAGE=$(COVERAGE))
+	@$(if $(filter 3,$(PICARD_APP_RC)),:,test -d $(UNIT_BUNDLE) || { echo "FAIL: build-for-testing built no $(UNIT_BUNDLE)"; exit 1; })
+	@$(if $(filter 3,$(PICARD_APP_RC)),:,LLVM_PROFILE_FILE='$(abspath $(LOG_DIR))/ding-%p.profraw' DYLD_FRAMEWORK_PATH='$(abspath $(TEST_PRODUCTS))' $(WITHIN) xcrun xctest $(XCTEST_ONLY)$(UNIT_BUNDLE) >$(LOG_DIR)/xctest.log 2>&1 || { \
 		echo "Failing tests:"; grep -E ': error: ' $(LOG_DIR)/xctest.log | head -n 60; tail -n 5 $(LOG_DIR)/xctest.log; \
-		echo "FAIL: the app tests failed or did not finish, see $(LOG_DIR)/xctest.log"; exit 1; }
-	@grep -Eq 'Executed [1-9][0-9]* tests?, with 0 failures' $(LOG_DIR)/xctest.log || { tail -n 5 $(LOG_DIR)/xctest.log; echo "FAIL: xctest ran no test, see $(LOG_DIR)/xctest.log"; exit 1; }
+		echo "FAIL: the app tests failed or did not finish, see $(LOG_DIR)/xctest.log"; exit 1; })
+	@$(if $(filter 3,$(PICARD_APP_RC)),:,grep -Eq 'Executed [1-9][0-9]* tests?, with 0 failures' $(LOG_DIR)/xctest.log || { tail -n 5 $(LOG_DIR)/xctest.log; echo "FAIL: xctest ran no test, see $(LOG_DIR)/xctest.log"; exit 1; })
 
 .PHONY: build-for-testing
 ## [Build] Compile Ding Dev and the unit-test bundle without running anything (unsigned, no provisioning)

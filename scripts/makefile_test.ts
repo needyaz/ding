@@ -107,7 +107,7 @@ Deno.test("every check that can fail prints a line starting FAIL:", () => {
 Deno.test("the app tests run the built bundle with xctest, never xcodebuild test", () => {
   const lines = ["test-app", "build-for-testing"].flatMap((t) => rules.get(t)?.recipe ?? []).join("\n");
   assert(lines.includes("-quiet build-for-testing "), "the bundle is built with build-for-testing");
-  assert(lines.includes("xcrun xctest $(UNIT_BUNDLE)"), "the bundle is run by xctest");
+  assert(/xcrun xctest [^\n]*\$\(UNIT_BUNDLE\)/.test(lines), "the bundle is run by xctest");
   assertFalse(/xcodebuild[^\n]*\s-?test\s/.test(lines.replace(/build-for-testing/g, "")), "no xcodebuild test");
   assertFalse(/\$\(XCODEBUILD(_DEV)?\)[^\n]*\btest\b(?!-)/.test(lines.replace(/build-for-testing/g, "")), "no xcodebuild test");
   assert(/grep -Eq 'Executed \[1-9\]/.test(lines), "a run of no test fails");
