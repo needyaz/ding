@@ -29,7 +29,12 @@ function parse(src: string): Map<string, Rule> {
   return rules;
 }
 
-/** Every target `test` runs: itself and all its prerequisites, transitively. */
+/** The targets a recipe line runs in a sub-make: `$(MAKE) [--options] target`. */
+function subMakes(line: string): string[] {
+  return [...line.matchAll(/\$\(MAKE\)(?:\s+-[\w-]+)*\s+([a-z][\w.-]*)/g)].map((m) => m[1]);
+}
+
+/** Every target `from` runs: itself, its prerequisites and the targets its recipe runs in a sub-make, transitively. */
 function reachable(rules: Map<string, Rule>, from: string): string[] {
   const seen = new Set<string>();
   const queue = [from];
@@ -37,7 +42,8 @@ function reachable(rules: Map<string, Rule>, from: string): string[] {
     const t = queue.pop()!;
     if (seen.has(t)) continue;
     seen.add(t);
-    queue.push(...(rules.get(t)?.deps ?? []));
+    const rule = rules.get(t);
+    queue.push(...(rule?.deps ?? []), ...(rule?.recipe ?? []).flatMap(subMakes));
   }
   return [...seen];
 }

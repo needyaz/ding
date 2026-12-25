@@ -72,15 +72,19 @@ stop:
 stop-dev:
 	-@pkill -x "$(DEV_APP_NAME)" && echo "Stopped $(DEV_APP_NAME)" || true
 
+# The MCP handshake and tool list, against the helper of the app $(1): it prints the server and its tools.
+mcp_smoke = printf '%s\n' \
+  '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}' \
+  '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
+  '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' \
+  | $(WITHIN) $(1)/Contents/Helpers/ding-mcp \
+  | python3 -c 'import sys, json; r = [json.loads(l) for l in sys.stdin]; i = r[0]["result"]; print("server:", i["serverInfo"]["name"], i["serverInfo"]["version"], "· protocol", i["protocolVersion"]); print("tools: ", ", ".join(t["name"] for t in r[1]["result"]["tools"]))' \
+  || { echo "FAIL: the MCP helper of $(1) did not answer the handshake and tool list"; exit 1; }
+
 .PHONY: mcp-smoke
 ## [Run] Smoke-test the bundled MCP helper: handshake and tool list (Ding need not be running)
 mcp-smoke: build
-	@printf '%s\n' \
-	  '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18"}}' \
-	  '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
-	  '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' \
-	  | $(APP_PATH)/Contents/Helpers/ding-mcp \
-	  | python3 -c 'import sys, json; r = [json.loads(l) for l in sys.stdin]; i = r[0]["result"]; print("server:", i["serverInfo"]["name"], i["serverInfo"]["version"], "· protocol", i["protocolVersion"]); print("tools: ", ", ".join(t["name"] for t in r[1]["result"]["tools"]))'
+	@$(call mcp_smoke,$(APP_PATH))
 
 .PHONY: logs
 ## [Run] Stream Ding's logs (Ctrl-C to stop)
@@ -186,42 +190,80 @@ PICARD_APP_RC   := $(if $(FULL_ONLY),0,$(shell sh scripts/picard_tests.sh xctest
 SWIFT_ONLY := $(if $(filter 0,$(PICARD_SWIFT_RC)),$(shell sh scripts/picard_tests.sh swift 2>/dev/null))
 XCTEST_ONLY := $(if $(filter 0,$(PICARD_APP_RC)),$(if $(FULL_ONLY),,-XCTest '$(shell sh scripts/picard_tests.sh xctest 2>/dev/null)'$(space)))
 
+# Every test target writes $(LOG_DIR)/picard-results.tsv: one line for each test that was to run, <status> <file> <name>
+# (tab separated), also when tests fail. Each step appends its own lines; with PICARD_TESTS, a listed test that no step
+# ran is written as "did not run". The readers are scripts/picard (picard-base, kept unchanged) and scripts/picard_results.py.
+RESULTS_ENV  := PICARD_LOG_DIR='$(abspath $(LOG_DIR))'
+RESULTS      := $(RESULTS_ENV) python3 -B scripts/picard/results.py
+DENO_RESULTS := $(RESULTS_ENV) python3 -B scripts/picard_results.py deno
+RESULTS_FILL := $(RESULTS_ENV) python3 -B scripts/picard_results.py fill
+
+# The steps of `test` and `test-apple` run one after another, each in its own make: a failed step does not stop the
+# later ones, so every test that was to run gets its line; the target fails if any step did.
 .PHONY: test
 ## [Tests] Host unit tests: core unit tests and the store-listing tool tests (nothing that needs the Mac app; see test-apple). PICARD_TESTS narrows to the named tests
-test: test-core test-listing
+test:
+	@rm -f $(LOG_DIR)/picard-results.tsv
+	@rc=0; \
+	  $(MAKE) --no-print-directory test-core || rc=1; \
+	  $(MAKE) --no-print-directory test-listing || rc=1; \
+	  exit $$rc
 
 .PHONY: test-apple
-## [Tests] Everything that needs the Mac app: the app tests (unhosted, run by xctest) and the Release bundle check
-test-apple: test-app test-bundle
+## [Tests] Everything that needs the Mac app: the app tests (unhosted, run by xctest), the Release bundle check and the MCP smoke test of that bundle
+test-apple:
+	@rm -f $(LOG_DIR)/picard-results.tsv
+	@rc=0; \
+	  echo "picard part: test-app"; $(MAKE) --no-print-directory test-app || rc=1; \
+	  echo "picard part: test-bundle"; $(MAKE) --no-print-directory test-bundle || rc=1; \
+	  echo "picard part: mcp-smoke"; $(MAKE) --no-print-directory bundle-mcp-smoke || rc=1; \
+	  exit $$rc
+
+BUNDLE_APP := $(BUILD_DIR)/bundle-check/Build/Products/Release/$(APP_NAME).app
 
 .PHONY: test-bundle
 ## [Tests] Release build of Ding.app (unsigned): every @rpath library of the app and its helpers resolves inside the bundle
 test-bundle: generate
 	$(NEED_DENO)
 	@mkdir -p $(LOG_DIR)
-	@$(if $(FULL_ONLY),$(WITHIN) xcodebuild -project $(PROJECT) -scheme $(APP_NAME) -configuration Release -derivedDataPath $(BUILD_DIR)/bundle-check CODE_SIGNING_ALLOWED=NO build >$(LOG_DIR)/bundle-build.log 2>&1 || { tail -n 40 $(LOG_DIR)/bundle-build.log; echo "FAIL: the Release build failed, see $(LOG_DIR)/bundle-build.log"; exit 1; },:)
-	@$(if $(FULL_ONLY),$(WITHIN) $(DENO) run --allow-read --allow-run=otool scripts/bundle_check.ts $(BUILD_DIR)/bundle-check/Build/Products/Release/$(APP_NAME).app || { echo "FAIL: the app bundle check found a library that does not resolve inside the bundle"; exit 1; },:)
+	@$(if $(FULL_ONLY),:,echo "test-bundle: skipped, PICARD_TESTS names the tests to run")
+	@$(if $(FULL_ONLY),$(WITHIN) xcodebuild -project $(PROJECT) -scheme $(APP_NAME) -configuration Release -derivedDataPath $(BUILD_DIR)/bundle-check CODE_SIGNING_ALLOWED=NO build >$(LOG_DIR)/bundle-build.log 2>&1 || { tail -n 40 $(LOG_DIR)/bundle-build.log; echo "FAIL: the Release build failed (see $(LOG_DIR)/bundle-build.log)"; exit 1; },:)
+	@$(if $(FULL_ONLY),$(WITHIN) $(DENO) run --allow-read --allow-run=otool scripts/bundle_check.ts $(BUNDLE_APP) || { echo "FAIL: the app bundle check found a library that does not resolve inside the bundle"; exit 1; },:)
+
+.PHONY: bundle-mcp-smoke
+## [Tests] The MCP smoke test (as mcp-smoke) against the helper of the Release app test-bundle built: no build of its own
+bundle-mcp-smoke:
+	@$(if $(FULL_ONLY),$(call mcp_smoke,$(BUNDLE_APP)),echo "mcp-smoke: skipped, PICARD_TESTS names the tests to run")
+
+# The three offline checks of listing/. All three run; each that fails prints its FAIL: line and sets rc.
+LISTING_CHECK = rc=0; \
+  $(WITHIN) $(DENO) run --allow-read --allow-env scripts/listing_metadata.ts check || { echo "FAIL: listing/metadata.json breaks Apple's limits"; rc=1; }; \
+  $(WITHIN) $(DENO) run --allow-read scripts/listing_screenshots.ts check || { echo "FAIL: listing/ screenshots break Apple's limits"; rc=1; }; \
+  $(WITHIN) $(DENO) run --allow-read scripts/store_setup.ts check || { echo "FAIL: listing/app.json breaks Apple's limits"; rc=1; }
 
 .PHONY: test-listing
 ## [Tests] Store-listing tools (Deno): diff/plan logic, Apple's limits, and a check of listing/ (offline, no credentials)
-test-listing: listing-check
-	$(NEED_DENO)
-	@$(if $(FULL_ONLY),$(WITHIN) $(DENO) test --allow-read --allow-run=make scripts/ || { echo "FAIL: the store-listing tool tests failed"; exit 1; },echo "test-listing: skipped, PICARD_TESTS names the tests to run")
+test-listing:
+	@command -v $(DENO) >/dev/null 2>&1 || { $(RESULTS_FILL); echo "FAIL: deno not found (install it, or set DENO to its path)"; exit 1; }
+	@mkdir -p $(LOG_DIR)
+	@rm -f $(LOG_DIR)/test-listing.xml
+	@$(LISTING_CHECK); \
+	  $(if $(FULL_ONLY),$(WITHIN) $(DENO) test --allow-read --allow-run=make scripts/ --junit-path=$(LOG_DIR)/test-listing.xml || { echo "FAIL: the store-listing tool tests failed"; rc=1; }; $(DENO_RESULTS) $(LOG_DIR)/test-listing.xml || rc=1,echo "test-listing: skipped, PICARD_TESTS names the tests to run"; $(RESULTS_FILL) || rc=1); \
+	  exit $$rc
 
 .PHONY: listing-check
 ## [Build] Validate listing/ (metadata.json, app.json, screenshots) against Apple's limits (offline)
 listing-check:
 	$(NEED_DENO)
-	@$(WITHIN) $(DENO) run --allow-read --allow-env scripts/listing_metadata.ts check || { echo "FAIL: listing/metadata.json breaks Apple's limits"; exit 1; }
-	@$(WITHIN) $(DENO) run --allow-read scripts/listing_screenshots.ts check || { echo "FAIL: listing/ screenshots break Apple's limits"; exit 1; }
-	@$(WITHIN) $(DENO) run --allow-read scripts/store_setup.ts check || { echo "FAIL: listing/app.json breaks Apple's limits"; exit 1; }
+	@$(LISTING_CHECK); exit $$rc
 
 .PHONY: test-core
 ## [Tests] DingCore unit tests (link detection, opener routing, grouping, scheduling)
 test-core:
 	@mkdir -p $(LOG_DIR)
-	@sh scripts/picard_tests.sh swift >/dev/null || test $$? = 3
-	@$(if $(filter 3,$(PICARD_SWIFT_RC)),echo "test-core: PICARD_TESTS names no DingCore test: nothing to run",$(WITHIN) $(SWIFT) test $(SWIFT_ONLY) >$(LOG_DIR)/test-core.log 2>&1 || { tail -n 40 $(LOG_DIR)/test-core.log; echo "FAIL: swift test failed, see $(LOG_DIR)/test-core.log"; exit 1; })
+	@rm -f $(LOG_DIR)/test-core.log
+	@sh scripts/picard_tests.sh swift >/dev/null || { rc=$$?; test $$rc = 3 || $(RESULTS_FILL); test $$rc = 3; }
+	@$(if $(filter 3,$(PICARD_SWIFT_RC)),echo "test-core: PICARD_TESTS names no DingCore test: nothing to run"; $(RESULTS_FILL),rc=0; r=0; $(WITHIN) $(SWIFT) test $(SWIFT_ONLY) >$(LOG_DIR)/test-core.log 2>&1 || rc=$$?; $(RESULTS) xcode $(LOG_DIR)/test-core.log --sources Tests || r=1; test $$rc = 0 || { tail -n 40 $(LOG_DIR)/test-core.log; echo "FAIL: swift test failed, see $(LOG_DIR)/test-core.log"; exit 1; }; test $$r = 0)
 
 .PHONY: test-app
 ## [Tests] App-layer tests: build-for-testing, then the unhosted bundle run by xctest (quits only this checkout's Ding Dev first, never the installed Ding)
@@ -234,13 +276,16 @@ test-app: generate
 	@# Not `xcodebuild test`: with no desktop session testmanagerd cannot be reached. The bundle is built, then run directly.
 	@# PICARD_TESTS narrows the run to the named classes or tests (xctest -XCTest, with the DingTests class and test names).
 	@# scripts/picard_tests.sh prints the FAIL: line itself when an entry matches nothing; exit 3 means no entry is for this bundle.
-	@sh scripts/picard_tests.sh xctest >/dev/null || test $$? = 3
-	@$(if $(filter 3,$(PICARD_APP_RC)),echo "test-app: PICARD_TESTS names no app test: nothing to run",rm -f $(LOG_DIR)/ding-*.profraw)
-	@$(if $(filter 3,$(PICARD_APP_RC)),:,$(MAKE) --no-print-directory build-for-testing COVERAGE=$(COVERAGE))
-	@$(if $(filter 3,$(PICARD_APP_RC)),:,test -d $(UNIT_BUNDLE) || { echo "FAIL: build-for-testing built no $(UNIT_BUNDLE)"; exit 1; })
-	@$(if $(filter 3,$(PICARD_APP_RC)),:,LLVM_PROFILE_FILE='$(abspath $(LOG_DIR))/ding-%p.profraw' DYLD_FRAMEWORK_PATH='$(abspath $(TEST_PRODUCTS))' $(WITHIN) xcrun xctest $(XCTEST_ONLY)$(UNIT_BUNDLE) >$(LOG_DIR)/xctest.log 2>&1 || { \
-		echo "Failing tests:"; grep -E ': error: ' $(LOG_DIR)/xctest.log | head -n 60; tail -n 5 $(LOG_DIR)/xctest.log; \
-		echo "FAIL: the app tests failed or did not finish, see $(LOG_DIR)/xctest.log"; exit 1; })
+	@# Whenever the run stops before xctest has a log, the listed tests still get their "did not run" lines.
+	@mkdir -p $(LOG_DIR)
+	@sh scripts/picard_tests.sh xctest >/dev/null || { rc=$$?; test $$rc = 3 || $(RESULTS_FILL); test $$rc = 3; }
+	@$(if $(filter 3,$(PICARD_APP_RC)),echo "test-app: PICARD_TESTS names no app test: nothing to run"; $(RESULTS_FILL),rm -f $(LOG_DIR)/ding-*.profraw $(LOG_DIR)/xctest.log)
+	@$(if $(filter 3,$(PICARD_APP_RC)),:,$(MAKE) --no-print-directory build-for-testing COVERAGE=$(COVERAGE) || { rc=$$?; $(RESULTS_FILL); exit $$rc; })
+	@$(if $(filter 3,$(PICARD_APP_RC)),:,test -d $(UNIT_BUNDLE) || { $(RESULTS_FILL); echo "FAIL: build-for-testing built no $(UNIT_BUNDLE)"; exit 1; })
+	@$(if $(filter 3,$(PICARD_APP_RC)),:,rc=0; r=0; LLVM_PROFILE_FILE='$(abspath $(LOG_DIR))/ding-%p.profraw' DYLD_FRAMEWORK_PATH='$(abspath $(TEST_PRODUCTS))' $(WITHIN) xcrun xctest $(XCTEST_ONLY)$(UNIT_BUNDLE) >$(LOG_DIR)/xctest.log 2>&1 || rc=$$?; \
+		$(RESULTS) xcode $(LOG_DIR)/xctest.log --sources DingTests || r=1; \
+		test $$rc = 0 || { echo "Failing tests:"; grep -E ': error: ' $(LOG_DIR)/xctest.log | head -n 60; tail -n 5 $(LOG_DIR)/xctest.log; \
+		echo "FAIL: the app tests failed or did not finish, see $(LOG_DIR)/xctest.log"; exit 1; }; test $$r = 0)
 	@$(if $(filter 3,$(PICARD_APP_RC)),:,grep -Eq 'Executed [1-9][0-9]* tests?, with 0 failures' $(LOG_DIR)/xctest.log || { tail -n 5 $(LOG_DIR)/xctest.log; echo "FAIL: xctest ran no test, see $(LOG_DIR)/xctest.log"; exit 1; })
 
 .PHONY: build-for-testing

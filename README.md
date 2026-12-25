@@ -32,7 +32,7 @@ Requires Xcode 26, [XcodeGen](https://github.com/yonaskolb/XcodeGen) (`brew inst
 make menu       # pick a target (or `make` to list them)
 make run        # build and launch; look for the bell in the menu bar
 make test       # host unit tests: core tests, then the listing tool tests
-make test-apple # app tests (built, then run directly by xctest, unhosted), then the Release bundle check
+make test-apple # app tests (built, then run directly by xctest, unhosted), the Release bundle check and an MCP smoke test of that bundle
 make coverage   # run everything and print line coverage
 make build-for-testing  # compile the app and its test targets only (unsigned, nothing runs)
 ```
